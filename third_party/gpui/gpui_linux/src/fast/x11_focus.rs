@@ -12,3 +12,7 @@ use x11rb::protocol::xproto::NotifyDetail;
 pub(crate) fn is_inferior(detail: NotifyDetail) -> bool {
     detail == NotifyDetail::INFERIOR
 }
+
+pub(crate) fn follows_the_pointer(detail: NotifyDetail) -> bool {
+    detail == NotifyDetail::POINTER
+}
