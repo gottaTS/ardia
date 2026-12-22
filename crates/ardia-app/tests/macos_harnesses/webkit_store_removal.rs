@@ -32,6 +32,9 @@ mod macos {
 
     const SITE: &str = "http://127.0.0.1:9/";
     const PART: &str = "ARDIA_TEST_STORE_REMOVAL_PART";
+    const VERSION: &str = "ARDIA_TEST_STORE_REMOVAL_VERSION";
+    const DIES: (&str, &str) = ("ARDIA_TEST_DIE_REMOVING", "1");
+    const NOTES_FILE: &str = "webkit-stores-to-remove.json";
 
     fn answer<T: Send + 'static>(ask: impl FnOnce(Box<dyn Fn(T) + Send>)) -> Option<T> {
         let slot = Arc::new(Mutex::new(None));
@@ -188,6 +191,7 @@ mod macos {
                 scratch: true,
                 data_dir_from_env: true,
                 data_dir: Some(folder.to_path_buf()),
+                app_version: std::env::var(VERSION).ok(),
                 ..CoordinatorConfig::default()
             },
         );
@@ -384,15 +388,69 @@ mod macos {
     }
 
     fn in_its_own_process(part: &str) -> Option<String> {
+        in_a_process_with(part, &[])
+    }
+
+    fn in_a_process_with(part: &str, set: &[(&str, &str)]) -> Option<String> {
         let made = std::process::Command::new(std::env::current_exe().ok()?)
             .arg("webkit_store_removal")
             .env(PART, part)
+            .envs(set.iter().copied())
             .stderr(std::process::Stdio::piped())
             .output()
             .ok()?;
         let said = String::from_utf8_lossy(&made.stderr).into_owned();
         eprintln!("{part} ended with {}: {}", made.status, said.trim());
         made.status.success().then_some(said)
+    }
+
+    fn left_store() -> Retained<NSUUID> {
+        in_its_own_process("leave a store")
+            .and_then(|said| {
+                let id = said.lines().find_map(|line| line.strip_prefix("made "))?;
+                NSUUID::initWithUUIDString(NSUUID::alloc(), &NSString::from_str(id))
+            })
+            .expect("an earlier launch leaves a store")
+    }
+
+    fn a_launch_finishes_a_removal_and_never_dies_of_it_twice(run: &mut Run, folder: &Path) {
+        let noted = |text: &str| std::fs::write(folder.join(NOTES_FILE), text).expect("a note");
+        let identifier = left_store();
+        noted(r#"{"earlier":null,"never opened":null}"#);
+        run.check(
+            "a launch that hasn't used WebKit yet finishes the noted removals",
+            in_its_own_process("launch").is_some()
+                && !holds(&folder.join(NOTES_FILE), "earlier")
+                && listed(&identifier) == Some(false),
+        );
+        let identifier = left_store();
+        noted(r#"{"earlier":null}"#);
+        run.check(
+            "a launch dies while it removes a store",
+            in_a_process_with("launch", &[(VERSION, "1.0"), DIES]).is_none()
+                && holds(&folder.join(NOTES_FILE), "1.0"),
+        );
+        run.check(
+            "the next launch leaves that store alone and starts",
+            in_a_process_with("launch", &[(VERSION, "1.0"), DIES]).is_some()
+                && listed(&identifier) == Some(true),
+        );
+        run.check(
+            "a launch after an update removes it",
+            in_a_process_with("launch", &[(VERSION, "1.1")]).is_some()
+                && !holds(&folder.join(NOTES_FILE), "earlier")
+                && listed(&identifier) == Some(false),
+        );
+    }
+
+    fn launch() -> bool {
+        let folder = PathBuf::from(std::env::var_os("ARDIA_DATA_DIR").expect("a made-up folder"));
+        let app = start(&folder);
+        pump_until(3, || {
+            settle(&app);
+            !holds(&folder.join(NOTES_FILE), "earlier")
+        });
+        true
     }
 
     fn leave_a_store() -> bool {
@@ -416,12 +474,7 @@ mod macos {
     }
 
     fn a_process_that_never_used_webkit_removes_a_store(run: &mut Run) {
-        let identifier = in_its_own_process("leave a store")
-            .and_then(|said| {
-                let id = said.lines().find_map(|line| line.strip_prefix("made "))?;
-                NSUUID::initWithUUIDString(NSUUID::alloc(), &NSString::from_str(id))
-            })
-            .expect("an earlier launch leaves a store");
+        let identifier = left_store();
         run.check(
             "an earlier launch left a store",
             listed(&identifier) == Some(true),
@@ -440,6 +493,7 @@ mod macos {
         if let Ok(part) = std::env::var(PART) {
             return i32::from(!match part.as_str() {
                 "leave a store" => leave_a_store(),
+                "launch" => launch(),
                 key => remove_before_any_page(key),
             });
         }
@@ -457,6 +511,7 @@ mod macos {
         one_store_goes_and_its_neighbour_keeps_its_cookie(&mut run);
         a_process_that_never_used_webkit_removes_a_store(&mut run);
         the_confirmation_is_true_for_webkit_data(&mut run, folder.path());
+        a_launch_finishes_a_removal_and_never_dies_of_it_twice(&mut run, folder.path());
         eprintln!("{} passed, {} failed", run.passed, run.failures.len());
         i32::from(!run.failures.is_empty())
     }

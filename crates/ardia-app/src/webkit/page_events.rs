@@ -21,6 +21,7 @@ fn resources_dir() -> Option<PathBuf> {
 
 impl AppCoordinator {
     pub fn install_webkit_services(&self) {
+        self.after_first_windows(AppCoordinator::finish_webkit_store_removals);
         let chromium = self.config().data_dir.as_ref().map(|d| d.join("Chromium"));
         certs::configure(chromium.clone(), resources_dir());
         page::set_history_dir(chromium);
