@@ -941,6 +941,7 @@ fn persist_loop(shared: &Shared, files: SessionFiles, pin_guard: PinGuard) {
 
 fn save_until_shutdown(shared: &Shared, mut files: SessionFiles, mut pin_guard: PinGuard) {
     let dir = files.dir().clone();
+    let mut leftovers = Some(dir.clone());
     loop {
         let (dirty, ticket, stopping) = {
             let mut queue = shared.queue.lock();
@@ -1058,6 +1059,9 @@ fn save_until_shutdown(shared: &Shared, mut files: SessionFiles, mut pin_guard: 
         shared.saved.notify_all();
         if finished {
             return;
+        }
+        if let Some(dir) = leftovers.take() {
+            session::leftovers::clean_up_in_background(dir);
         }
     }
 }

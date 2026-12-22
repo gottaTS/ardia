@@ -2,6 +2,7 @@ use super::*;
 use crate::model::TabPin;
 use crate::persistence::lock_tests::{locks, without_waiting};
 use crate::persistence::pin_guard::pin_census;
+use crate::persistence::session::leftovers::is_cut_short;
 use crate::persistence::session::{SESSION, SessionData, SessionSource, older_build_document};
 use crate::persistence::test_support::{
     Folder, PowerCut, Refused, crash_folders, read_folder, record, show,
@@ -325,6 +326,10 @@ fn every_crash_opens_a_whole_session(refused: Refused) {
         ] {
             for (when, folder) in crash_folders(&start.files, &trace, cut) {
                 show(dir.path(), &mut shown, &folder);
+                for (name, text) in folder.iter().filter(|(name, _)| name.starts_with('.')) {
+                    let whole = serde_json::from_slice::<Value>(text).is_ok();
+                    assert!(!(whole && is_cut_short(text)), "{when}: {name} is whole");
+                }
                 let in_place = if left_alone {
                     folder.get(SESSION) == start.files.get(SESSION)
                 } else {
