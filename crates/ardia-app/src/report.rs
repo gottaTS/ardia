@@ -340,7 +340,11 @@ impl EngineTracer for MainThreadTracer {
             None => done(None),
             Some(engine) => {
                 let reply = engine.end_tracing(keep);
-                c.spawn(async move { done(reply.await.ok().flatten()) });
+                c.spawn(async move {
+                    let answer = reply.await;
+                    log::info!("[trace-check] end_tracing keep={keep} answered {answer:?}");
+                    done(answer.ok().flatten())
+                });
             }
         });
     }
@@ -1003,6 +1007,14 @@ impl ReportHub {
         let RecordingState::Recording { include_pages, .. } = self.view().recording else {
             return;
         };
+        let marked = self
+            .data_dir
+            .as_ref()
+            .is_some_and(|dir| dir.join("trace-check-discard").exists());
+        if marked {
+            log::info!("[trace-check] discarding while recording");
+            self.discard_trace();
+        }
         self.set(|v| v.recording = RecordingState::Saving { include_pages });
         let Some(backend) = self.backend.lock().take() else {
             self.recording_stopped(None);
