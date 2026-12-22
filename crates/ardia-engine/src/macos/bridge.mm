@@ -4367,6 +4367,32 @@ bool TakeAwayAlert(NSNumber *key) {
   return true;
 }
 
+bool Presses(NSEvent *event, NSDictionary *shortcut) {
+  const NSEventModifierFlags chords = NSEventModifierFlagCommand | NSEventModifierFlagShift |
+                                      NSEventModifierFlagOption | NSEventModifierFlagControl;
+  NSString *key = OptStr(shortcut, @"key");
+  const NSEventModifierFlags modifiers = (NSEventModifierFlags)OptNum(shortcut, @"modifiers", 0);
+  if (!key.length || (event.modifierFlags & chords) != (modifiers & chords)) return false;
+  return [event.characters caseInsensitiveCompare:key] == NSOrderedSame ||
+         [event.charactersIgnoringModifiers caseInsensitiveCompare:key] == NSOrderedSame;
+}
+
+id ConfirmOnShortcut(NSAlert *alert, NSArray *shortcuts, void (^confirmed)(void)) {
+  return [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown
+                                               handler:^NSEvent *(NSEvent *event) {
+    if (NSApp.modalWindow != alert.window) return event;
+    for (id shortcut in shortcuts) {
+      if (![shortcut isKindOfClass:NSDictionary.class] || !Presses(event, shortcut)) continue;
+      if (!event.isARepeat) {
+        confirmed();
+        [alert.buttons.firstObject performClick:nil];
+      }
+      return nil;
+    }
+    return event;
+  }];
+}
+
 NSWindow *SheetParent(void *window) {
   NSWindow *parent = (__bridge NSWindow *)window;
   return parent && parent.isVisible && !parent.isMiniaturized ? parent : nil;
@@ -4414,15 +4440,22 @@ extern "C" ArdiaBridgeStatus ardia_bridge_alert(const char *json, void *window, 
         [done finish:unshown];
         return;
       }
+      __block bool byShortcut = false;
+      NSArray *shortcuts = List(spec, @"confirmShortcuts");
+      id monitor = shortcuts.count ? ConfirmOnShortcut(alert, shortcuts, ^{ byShortcut = true; }) : nil;
       @try {
         const NSModalResponse response = [alert runModal];
         const NSModalResponse answered = AlertStillShown(key, alert) ? response : NSModalResponseAbort;
         ForgetAlert(key, tag, alert);
-        [done finish:AlertAnswer(alert, answered, field)];
+        NSMutableDictionary *answer = [AlertAnswer(alert, answered, field) mutableCopy];
+        answer[@"byShortcut"] = @(byShortcut);
+        [done finish:answer];
       } @catch (NSException *exception) {
         ForgetAlert(key, tag, alert);
         NSLog(@"[ardia-engine] %@: %@", exception.name, exception.reason);
         [done fail:exception.reason ?: exception.name];
+      } @finally {
+        if (monitor) [NSEvent removeMonitor:monitor];
       }
     };
     if (tag) {

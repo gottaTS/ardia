@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::menu::Shortcut;
 use super::{call_json, ensure_bridge_host, ffi, submit_async_untracked};
 use crate::error::{EngineError, EngineResult};
 use crate::reply::{Completion, Reply};
@@ -45,6 +46,8 @@ pub struct Alert {
     pub cancel: Option<usize>,
     pub suppression: Option<String>,
     pub field: Option<PromptField>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub confirm_shortcuts: Vec<Shortcut>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
 }
@@ -54,6 +57,7 @@ pub struct Alert {
 pub struct AlertResponse {
     pub button: Option<usize>,
     pub suppressed: bool,
+    pub by_shortcut: bool,
     pub text: Option<String>,
     pub shown: bool,
     pub dismissed: bool,
@@ -121,6 +125,11 @@ impl Alert {
 
     pub fn suppression(mut self, title: &str) -> Self {
         self.suppression = Some(title.to_owned());
+        self
+    }
+
+    pub fn confirm_on_shortcuts(mut self, shortcuts: Vec<Shortcut>) -> Self {
+        self.confirm_shortcuts = shortcuts;
         self
     }
 

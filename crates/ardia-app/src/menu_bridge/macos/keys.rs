@@ -18,6 +18,13 @@ fn appkit_shortcut(shortcut: &shortcuts::Shortcut) -> Shortcut {
     Shortcut::new(&shortcut.key.appkit(), modifiers)
 }
 
+pub fn quit_shortcuts(map: &ShortcutMap) -> Vec<Shortcut> {
+    match map.bindings_for("std:quit:") {
+        Some(keys) => keys.iter().map(appkit_shortcut).collect(),
+        None => vec![Shortcut::new("q", Modifiers::COMMAND)],
+    }
+}
+
 pub fn apply_shortcuts(bar: &mut MenuBar, map: &ShortcutMap) {
     apply_shortcuts_on(bar, map, &ShiftLayer::us());
 }

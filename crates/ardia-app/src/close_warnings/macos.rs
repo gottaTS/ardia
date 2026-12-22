@@ -1,8 +1,10 @@
 use ardia_engine::macos::dialogs::Alert;
+use ardia_state::shortcuts::Platform;
 use futures::channel::oneshot;
 
-use crate::close_warnings::{CANCEL, NO_SHEET, Warning, WarningAnswer, WarningAsk};
+use crate::close_warnings::{CANCEL, NO_SHEET, Warning, WarningAnswer, WarningAsk, WarningKind};
 use crate::coordinator::AppCoordinator;
+use crate::menu_bridge::native;
 
 pub(crate) fn take_away(request: u64) -> bool {
     request != 0 && request != NO_SHEET && Alert::take_away(request).is_ok()
@@ -19,6 +21,10 @@ impl AppCoordinator {
     ) {
         let mut alert = Alert::confirm(&warning.title, &warning.message, &warning.confirm, CANCEL)
             .suppression(warning.suppression);
+        if warning.kind == WarningKind::Quitting {
+            let map = self.store().snapshot().shortcut_map(Platform::Mac);
+            alert = alert.confirm_on_shortcuts(native::quit_shortcuts(&map));
+        }
         if let Some(tag) = dismissable_as {
             alert = alert.dismissable_as(tag);
         }
@@ -54,11 +60,16 @@ impl AppCoordinator {
                 response = app_wide.await;
             }
             let answered = match response {
-                Ok(response) => WarningAnswer {
-                    confirmed: response.chose(0),
-                    suppressed: response.suppressed,
-                    dismissed: response.dismissed,
-                },
+                Ok(response) => {
+                    if response.by_shortcut {
+                        ardia_telemetry::counts::count("quit_questions_confirmed_by_shortcut");
+                    }
+                    WarningAnswer {
+                        confirmed: response.chose(0),
+                        suppressed: response.suppressed,
+                        dismissed: response.dismissed,
+                    }
+                }
                 Err(problem) => {
                     log::warn!("{kind:?} couldn't be shown ({problem}), so nothing changes");
                     WarningAnswer::default()

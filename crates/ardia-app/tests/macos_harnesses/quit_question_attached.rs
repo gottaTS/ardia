@@ -21,7 +21,7 @@ mod macos {
     use objc2::rc::Retained;
     use objc2::runtime::AnyObject;
     use objc2::{class, msg_send};
-    use objc2_foundation::NSPoint;
+    use objc2_foundation::{NSPoint, NSString};
 
     unsafe extern "C" {
         static NSRunLoopCommonModes: *mut AnyObject;
@@ -88,6 +88,36 @@ mod macos {
         }
     }
 
+    const COMMAND_KEY: usize = 1 << 20;
+
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Scenario {
+        Ended,
+        StaleClick,
+        Shortcut,
+    }
+
+    fn press_quit_shortcut(window: &AnyObject, repeat: bool) {
+        let key = NSString::from_str("q");
+        unsafe {
+            let number: isize = msg_send![window, windowNumber];
+            let event: *mut AnyObject = msg_send![
+                class!(NSEvent),
+                keyEventWithType: 10usize,
+                location: NSPoint::new(0.0, 0.0),
+                modifierFlags: COMMAND_KEY,
+                timestamp: 0.0f64,
+                windowNumber: number,
+                context: std::ptr::null_mut::<AnyObject>(),
+                characters: &*key,
+                charactersIgnoringModifiers: &*key,
+                isARepeat: repeat,
+                keyCode: 12u16
+            ];
+            let _: () = msg_send![native_app(), postEvent: event, atStart: false];
+        }
+    }
+
     fn quit_event(command: &str) -> EngineEvent {
         EngineEvent::MenuCommand {
             command: command.into(),
@@ -95,7 +125,7 @@ mod macos {
         }
     }
 
-    fn check(application: &Rc<ApplicationHandle>, stale_click: bool) -> bool {
+    fn check(application: &Rc<ApplicationHandle>, scenario: Scenario) -> bool {
         let mut session = SessionData::fresh(LoadOptions::default());
         session.settings.warn_before_quitting = true;
         let store = Arc::new(BrowserStore::in_memory(
@@ -142,6 +172,7 @@ mod macos {
         let closed = Rc::new(Cell::new(false));
         let timed_out = Rc::new(Cell::new(false));
         let done = Rc::new(Cell::new(false));
+        let held_ticks = Rc::new(Cell::new(0usize));
         let deadline = Instant::now() + Duration::from_secs(5);
         let tick = RcBlock::new({
             let application = application.clone();
@@ -168,9 +199,13 @@ mod macos {
                         .expect("the native quit suppression checkbox");
                     *alert_window.borrow_mut() = Some(window.clone());
                     shown.set(true);
+                    if scenario == Scenario::Shortcut {
+                        press_quit_shortcut(window, true);
+                        return;
+                    }
                     engine.emit(quit_event("terminateUnanswered"));
                     ended.set(true);
-                    if stale_click {
+                    if scenario == Scenario::StaleClick {
                         unsafe {
                             let _: () = msg_send![&*suppression, setState: 1isize];
                             let _: () =
@@ -180,6 +215,17 @@ mod macos {
                         application.update(|cx| {
                             shell.borrow_mut().run_pump(cx);
                         });
+                    }
+                }
+                if scenario == Scenario::Shortcut
+                    && shown.get()
+                    && !ended.get()
+                    && let Some(window) = modal.as_ref()
+                {
+                    held_ticks.set(held_ticks.get() + 1);
+                    if held_ticks.get() == 10 {
+                        press_quit_shortcut(window, false);
+                        ended.set(true);
                     }
                 }
                 if shown.get()
@@ -244,12 +290,12 @@ mod macos {
             && ended.get()
             && closed.get()
             && !timed_out.get()
-            && no_quit
+            && no_quit == (scenario != Scenario::Shortcut)
             && preference_unchanged
-            && question_started.get() >= 2
+            && question_started.get() >= if scenario == Scenario::Shortcut { 1 } else { 2 }
             && question_pending.get() == 0;
         eprintln!(
-            "quit-question native stale_click={stale_click}: shown={} ended={} closed={} timed_out={} no_quit={no_quit} preference_unchanged={preference_unchanged} question_pending={} question_started={}",
+            "quit-question native {scenario:?}: shown={} ended={} closed={} timed_out={} no_quit={no_quit} preference_unchanged={preference_unchanged} question_pending={} question_started={}",
             shown.get(),
             ended.get(),
             closed.get(),
@@ -269,8 +315,9 @@ mod macos {
             let _: bool = msg_send![native_app(), setActivationPolicy: 2isize];
         }
         let application = Rc::new(gpui_platform::attached_macos_application().run_embedded(|_| {}));
-        let dismissed = check(&application, false);
-        let stale = check(&application, true);
+        let dismissed = check(&application, Scenario::Ended);
+        let stale = check(&application, Scenario::StaleClick);
+        let shortcut = check(&application, Scenario::Shortcut);
         assert!(
             dismissed,
             "ending the quit must close its real native alert"
@@ -278,6 +325,10 @@ mod macos {
         assert!(
             stale,
             "a late native answer must not quit or save suppression"
+        );
+        assert!(
+            shortcut,
+            "a fresh press of the quit shortcut, not a held one, must confirm the question"
         );
     }
 }

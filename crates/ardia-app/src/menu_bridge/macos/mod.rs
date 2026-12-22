@@ -14,7 +14,7 @@ mod keys;
 mod tests;
 pub use keys::{
     apply_shortcuts, apply_shortcuts_on, commands_with_keys, keystroke, pressed_with_shift,
-    shift_alias, standard_command, standard_items,
+    quit_shortcuts, shift_alias, standard_command, standard_items,
 };
 
 pub(crate) fn share_url(app: &AppCoordinator, tab: &TabId, url: &str) -> bool {

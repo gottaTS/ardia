@@ -709,3 +709,35 @@ fn a_focused_page_never_takes_the_old_apps_reserved_shortcuts() {
         );
     }
 }
+
+#[test]
+fn the_quit_question_listens_for_the_bound_quit_shortcut() {
+    use ardia_engine::Modifiers;
+    use ardia_engine::macos::menu::Shortcut;
+    use ardia_state::shortcuts::{self, Platform, ShortcutMap, default_sources, set_override};
+
+    let resolve = |keys: Option<Option<&str>>| {
+        let mut overrides = Default::default();
+        if let Some(keys) = keys {
+            set_override(
+                &mut overrides,
+                "std:quit:",
+                keys.and_then(shortcuts::Shortcut::parse_glyphs).as_ref(),
+            );
+        }
+        native::quit_shortcuts(&ShortcutMap::resolve(
+            &default_sources(Platform::Mac, &[]),
+            &overrides,
+        ))
+    };
+
+    assert_eq!(resolve(None), [Shortcut::new("q", Modifiers::COMMAND)]);
+    assert_eq!(
+        resolve(Some(Some("⌃⌘X"))),
+        [Shortcut::new(
+            "x",
+            Modifiers::CONTROL.union(Modifiers::COMMAND)
+        )]
+    );
+    assert_eq!(resolve(Some(None)), []);
+}
