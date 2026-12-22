@@ -559,10 +559,10 @@ void ShowRecoveryNotice(const std::wstring& folder) {
     return;
   }
   const std::wstring text =
-      L"Ardia didn't finish starting the last few times, so it opened "
-      L"without your last session.\n\nYour bookmarks, history and "
-      L"passwords are untouched. The session it set aside is in " +
-      folder + L".";
+      L"Ardia didn't finish starting the last few times.\n\nIf your tabs are "
+      L"here, each one loads when you click it. If Ardia opened empty, your "
+      L"last session is saved in " +
+      folder + L".\n\nYour bookmarks, history and passwords are untouched.";
   ::MessageBoxW(nullptr, text.c_str(), L"Ardia",
                 MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST);
 }
