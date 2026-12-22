@@ -919,6 +919,8 @@ struct SaveOutcome {
 mod crash_tests;
 mod download_progress;
 mod flush;
+#[cfg(test)]
+mod locked_launch_tests;
 mod save;
 use save::save_dirty;
 
