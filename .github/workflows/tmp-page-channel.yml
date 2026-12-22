@@ -1,0 +1,160 @@
+name: Page channel lab
+
+on:
+  push:
+    branches: ["tmp-13138-page-channel"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      HEAD: 47be3104473b751176ce8f37a707f227bbd3b372
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb xauth xdotool xxd scrot ffmpeg zstd sway grim wtype wf-recorder mesa-vulkan-drivers libvulkan1 dbus-x11 \
+            libx11-xcb1 libxcb-xinput0 libxcb-xkb1 libxcursor1 libxi6 libxinerama1 libxkbcommon-x11-0 libnss3 libatk-bridge2.0-0t64 libcups2t64 \
+            libxcomposite1 libxdamage1 libxrandr2 libxtst6 libgbm1 libpango-1.0-0 libcairo2 libasound2t64 libgtk-3-0t64 libsecret-1-0 >/dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          nproc; lscpu | grep 'Model name'
+      - name: Engine and app of one commit
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh run download 50987657194 -n engine-dev-linux-x64 -D eng
+          gh run download 50993479896 -n linux-ci-bins-x64 -D bins
+          test "$(gh api "repos/$GH_REPO/actions/runs/50987657194" --jq .head_sha)" = 351ffa5faae07a0b32ea6557e8ba760aa27bdc1c
+          test "$(gh api "repos/$GH_REPO/actions/runs/50993479896" --jq .head_sha)" = "$HEAD"
+          (cd eng && sha256sum -c ./*.sha256)
+          mkdir engine lib && tar -xJf "$(find eng -name '*-linux-x64.tar.xz')" -C engine
+          zstd -dqc bins/linux-bins.tar.zst | tar -xf - -C lib
+          ls engine lib
+      - id: ubo
+        uses: ./.github/actions/ubo
+        with:
+          out_dir: ${{ runner.temp }}/gpui-ubo
+      - name: Precompile uBlock Origin
+        run: |
+          set -euo pipefail
+          chrome=$(find "$RUNNER_TEMP/engine" -maxdepth 2 -name chrome -type f)
+          echo "ENGINE=$(dirname "$chrome")" >> "$GITHUB_ENV"
+          time node scripts/ubo/seed.mjs --if-unseeded --chrome "$chrome" --blocker "${{ steps.ubo.outputs.ext_dir }}"
+      - name: Package
+        id: package
+        run: |
+          set -euo pipefail
+          chmod +x "$RUNNER_TEMP/lib/ardia-update-verify"
+          python3 scripts/linux/package.py --cpu x64 --out "$ENGINE" --app-lib "$RUNNER_TEMP/lib/libardia_app_host.so" --content-blocker "${{ steps.ubo.outputs.ext_dir }}" \
+            --version 0.2.53-nightly.13139 --update-verify "$RUNNER_TEMP/lib/ardia-update-verify" --allow-host-glibc --stage-only "$HOME/on"
+          cp -a "$HOME/on" "$HOME/off"
+          python3 - <<'P'
+          import os
+          p = os.path.expanduser('~/off/lib/ardia/libardia_app.so')
+          d = open(p, 'rb').read()
+          assert d.count(b'setPageScript') == 1
+          open(p, 'wb').write(d.replace(b'setPageScript', b'setPageScripX'))
+          P
+          mkdir -p "$HOME/c13138" "$RUNNER_TEMP/out" && chmod 700 "$HOME/c13138"
+          ffmpeg -y -loglevel error -f lavfi -i testsrc=size=320x180:rate=24 -t 20 -c:v libvpx -b:v 300k "$HOME/c13138/clip.webm"
+      - name: Popovers on X11 and Wayland
+        env:
+          LAB_ROOT: /home/runner/c13138
+        run: |
+          rc=0
+          for mode in x11 wayland; do for side in on off; do echo "== $mode $side"; timeout -k 5 120 node scripts/linux/lab-popover.mjs "$HOME/$side" "$side" "$mode" "$RUNNER_TEMP/out" || rc=1; done; done
+          exit $rc
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lab-linux
+          path: ${{ runner.temp }}/out
+          retention-days: 7
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      HEAD: 47be3104473b751176ce8f37a707f227bbd3b372
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Tools
+        shell: bash
+        run: |
+          for tool in zstd:zstandard ffmpeg:ffmpeg; do
+            command -v "${tool%%:*}" >/dev/null || choco install -y "${tool##*:}" --no-progress --limit-output
+          done
+          echo "/c/ProgramData/chocolatey/bin" >> "$GITHUB_PATH"
+      - name: Engine and app of one commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh run download 50987657194 -n engine-dev-win-x64 -D eng
+          gh run download 50993479570 -n windows-x64-bins -D bins
+          test "$(gh api "repos/$GH_REPO/actions/runs/50987657194" --jq .head_sha)" = 351ffa5faae07a0b32ea6557e8ba760aa27bdc1c
+          test "$(gh api "repos/$GH_REPO/actions/runs/50993479570" --jq .head_sha)" = "$HEAD"
+          (cd eng && sha256sum -c SHA256SUMS)
+          7z x -y -oengine eng/ardia-chromium-win-x64.zip >/dev/null
+          zstd -dqf bins/ardia_app_host.dll.zst
+          python - <<'P'
+          d = open('bins/ardia_app_host.dll', 'rb').read()
+          assert d.count(b'setPageScript') == 1, d.count(b'setPageScript')
+          open('bins/off.dll', 'wb').write(d.replace(b'setPageScript', b'setPageScripX'))
+          P
+          ls engine | head
+      - id: ubo
+        uses: ./.github/actions/ubo
+        with:
+          out_dir: ${{ runner.temp }}/gpui-ubo
+      - uses: ./.github/actions/ubo-seed
+        with:
+          out_dir: ${{ runner.temp }}/gpui-ubo
+          chrome: ${{ runner.temp }}/engine/chrome-win/chrome.exe
+      - name: Assemble both sides
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          foreach ($side in @(@("before", "off.dll"), @("after", "ardia_app_host.dll"))) {
+            scripts/windows/assemble-gpui.ps1 -Engine "$env:RUNNER_TEMP/engine/chrome-win" -AppDll "$env:RUNNER_TEMP/bins/$($side[1])" -UboDir "${{ steps.ubo.outputs.ext_dir }}" -LauncherName Ardia.exe -TestBuild -Out "$env:RUNNER_TEMP/app-$($side[0])"
+          }
+          ffmpeg -y -loglevel error -f lavfi -i testsrc=size=320x180:rate=24 -t 20 -c:v libvpx -b:v 300k "$env:RUNNER_TEMP/clip.webm"
+          "{`"before`":{`"sha`":`"channel-off`"},`"after`":{`"sha`":`"$env:HEAD`"}}" | Set-Content "$env:RUNNER_TEMP/plan.json"
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/out" | Out-Null
+      - name: Popovers on Windows
+        shell: bash
+        run: |
+          export LAB_ROOT="$(cygpath -m "$LOCALAPPDATA")/Temp/lab"
+          mkdir -p "$LAB_ROOT"
+          rc=0
+          timeout -k 5 150 node scripts/linux/lab-popover.mjs "$RUNNER_TEMP/app-after" on windows "$RUNNER_TEMP/out" || rc=1
+          timeout -k 5 150 node scripts/linux/lab-popover.mjs "$RUNNER_TEMP/app-before" off windows "$RUNNER_TEMP/out" || rc=1
+          exit $rc
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lab-windows
+          path: ${{ runner.temp }}/out
+          retention-days: 7
