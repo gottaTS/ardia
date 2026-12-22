@@ -31,6 +31,7 @@ use crate::pages::reader::ReaderStatus;
 
 mod find;
 mod new_tab;
+mod plugins;
 
 pub const ZOOM_LEVELS: [f64; 17] = [
     0.25,
@@ -381,6 +382,7 @@ struct Recorded {
     access_disclosures: Vec<crate::plugins::disclosure::AccessDisclosure>,
     plugin_programs: Vec<crate::plugins::model::PluginPrograms>,
     official_failure: Option<String>,
+    plugin_removal: Option<plugins::HeldRemoval>,
     site_pages: HashMap<TabId, crate::site::SitePage>,
     site_panels: HashMap<TabId, crate::site::SitePanel>,
     selections: HashMap<TabId, crate::site::model::PageSelection>,
@@ -815,42 +817,6 @@ impl MockUiHost {
 
     fn staged(&self) -> Staged {
         self.recorded.lock().staged.clone()
-    }
-
-    pub fn set_plugin_details(&self, details: Vec<crate::host::PluginDetail>) {
-        self.recorded.lock().plugin_details = details;
-    }
-
-    pub fn set_plugin_programs(&self, programs: Vec<crate::plugins::model::PluginPrograms>) {
-        self.recorded.lock().plugin_programs = programs;
-    }
-
-    pub fn set_access_disclosures(
-        &self,
-        disclosures: Vec<crate::plugins::disclosure::AccessDisclosure>,
-    ) {
-        self.recorded.lock().access_disclosures = disclosures;
-    }
-
-    pub fn set_official_plugins(
-        &self,
-        plugins: Option<Vec<crate::host::OfficialPlugin>>,
-        failure: Option<String>,
-    ) {
-        {
-            let mut recorded = self.recorded.lock();
-            recorded.official_plugins = plugins;
-            recorded.official_failure = failure;
-        }
-        self.signal.emit(crate::host_data::HostTopics::PLUGINS);
-    }
-
-    pub fn official_plugins_calls(&self) -> usize {
-        self.recorded.lock().official_plugins_calls
-    }
-
-    pub fn reset_official_plugins_calls(&self) {
-        self.recorded.lock().official_plugins_calls = 0;
     }
 
     pub fn fresh() -> Arc<Self> {
@@ -1570,6 +1536,21 @@ impl UiHost for MockUiHost {
             .iter()
             .find(|detail| detail.name == name)
             .cloned()
+    }
+
+    fn plugin_removal_identity(
+        &self,
+        name: &str,
+    ) -> Option<crate::plugins::model::RemovalIdentity> {
+        self.held_removal_identity(name)
+    }
+
+    fn remove_confirmed_plugin(
+        &self,
+        _: &str,
+        _: &crate::plugins::model::RemovalIdentity,
+    ) -> plugins::HeldRemoval {
+        self.take_held_removal()
     }
 
     fn plugin_command(&self, name: &str, command: crate::host::PluginCommand) {
