@@ -427,3 +427,55 @@ pub(super) fn shoot_middle_click_autoscroll_in_settings() {
         );
     }
 }
+
+pub(super) fn shoot_whats_sent_speed() {
+    use ardia_ui::settings::{SettingsDestination, request};
+    let mut shot = Shot::settings(
+        Pane::General,
+        SettingsPatch::new().set("appearance", "light"),
+        |_| {},
+    );
+    shot.cx.update(|cx| {
+        request(
+            SettingsDestination {
+                detail: ardia_ui::settings::subpages::Detail::parse("crashDetails"),
+                ..SettingsDestination::pane(Pane::General)
+            },
+            cx,
+        );
+    });
+    shot.settle();
+    let (centre, height) = shot
+        .cx
+        .update_window(shot.handle, |_, window, _| {
+            let size = window.viewport_size();
+            (
+                Point::new(size.width * 0.6, size.height * 0.5),
+                f32::from(size.height) as u32,
+            )
+        })
+        .expect("the window is open");
+    let scroll = |shot: &mut Shot, by: f32| {
+        shot.cx
+            .update_window(shot.handle, |_, window, cx| {
+                window.dispatch_event(
+                    PlatformInput::Scroll(gpui::ScrollEvent {
+                        position: centre,
+                        delta: gpui::ScrollDelta::Pixels(Point::new(gpui::px(0.), gpui::px(by))),
+                        ..gpui::ScrollEvent::default()
+                    }),
+                    cx,
+                );
+            })
+            .expect("the window is open");
+        shot.settle();
+    };
+    shot.save("whats-sent-top", 0, height);
+    for _ in 0..12 {
+        scroll(&mut shot, -200_000.);
+    }
+    for n in 0..18 {
+        shot.save(&format!("whats-sent-up-{n:02}"), 0, height);
+        scroll(&mut shot, 300.);
+    }
+}

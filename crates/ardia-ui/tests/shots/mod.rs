@@ -574,6 +574,7 @@ pub fn main() {
             "middle-click-autoscroll-settings",
             settings::shoot_middle_click_autoscroll_in_settings,
         ),
+        ("whats-sent-speed", settings::shoot_whats_sent_speed),
     ];
     if let Ok(only) = std::env::var("ARDIA_SHOT_ONLY") {
         for &(name, film) in films {
