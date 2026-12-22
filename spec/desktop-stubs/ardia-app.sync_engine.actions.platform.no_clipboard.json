@@ -1,0 +1,7 @@
+{
+  "source": "crates/ardia-app/src/sync_engine/actions/platform/no_clipboard.rs",
+  "stubs": {
+    "copy_concealed": "desktop-only:the-copy-buttons-are-off-on-linux",
+    "copy_file": "desktop-only:the-copy-buttons-are-off-on-linux"
+  }
+}

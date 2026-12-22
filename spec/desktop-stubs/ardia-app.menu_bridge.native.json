@@ -1,0 +1,6 @@
+{
+  "source": "crates/ardia-app/src/menu_bridge/native.rs",
+  "stubs": {
+    "share_url": "tracked:#13513"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "source": "crates/ardia-app/src/context_menu_share/non_unix.rs",
+  "stubs": {
+    "copy_staged": "tracked:#13513",
+    "private_dir": "tracked:#13513",
+    "staged_image": "tracked:#13513"
+  }
+}

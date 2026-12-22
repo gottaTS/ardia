@@ -1,0 +1,7 @@
+{
+  "source": "crates/ardia-app/src/import_run/platform/browser.rs",
+  "stubs": {
+    "dia_tabs_from_dia": "desktop-only:dia-runs-only-on-macos",
+    "read_dia_sidebar": "desktop-only:dia-runs-only-on-macos"
+  }
+}

@@ -419,10 +419,13 @@
     },
     "busyTabWarnings": {
       "macos": "implemented",
-      "windows": "implemented",
-      "linux": "implemented",
+      "windows": "tracked:#13514",
+      "linux": "tracked:#13514",
       "iphone": "desktop-only:desktop-session-and-resource-policy",
-      "android": "desktop-only:desktop-session-and-resource-policy"
+      "android": "desktop-only:desktop-session-and-resource-policy",
+      "needs": [
+        "stub:ardia-app.child_cpu.stub#sample"
+      ]
     },
     "cleanUpInactiveTabsAfterMinutes": {
       "macos": "shared",
@@ -2252,10 +2255,13 @@
     },
     "share": {
       "macos": "implemented",
-      "windows": "implemented",
-      "linux": "implemented",
+      "windows": "tracked:#13513",
+      "linux": "tracked:#13513",
       "iphone": "implemented",
-      "android": "implemented"
+      "android": "implemented",
+      "needs": [
+        "stub:ardia-app.menu_bridge.native#share_url"
+      ]
     },
     "showHiddenElements": {
       "macos": "shared",

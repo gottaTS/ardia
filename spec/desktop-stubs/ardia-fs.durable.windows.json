@@ -1,0 +1,6 @@
+{
+  "source": "crates/ardia-fs/src/durable/windows.rs",
+  "stubs": {
+    "sync_folder": "desktop-only:the-renamed-file-is-flushed-instead"
+  }
+}
