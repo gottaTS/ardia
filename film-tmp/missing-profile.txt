@@ -1,0 +1,13 @@
+prepare drop User Data/Profile 1
+0 say Arc's folder "User Data/Profile 1" is missing. The Work space used it.
+2 hold
+6 open-import
+0 say Choose Arc, leave passwords out, continue
+4 click Arc
+4 click Passwords
+4 click Addresses and cards
+6 click-primary Continue
+0 say Import the spaces that are listed
+9 click-primary Continue
+0 say Close the import window: the imported tabs are in the sidebar
+7 click-primary Finish

@@ -1,0 +1,9 @@
+prepare setup
+prepare no-arc
+prepare arc-app
+0 say Arc's app is there but it has no data (an empty Arc.app folder stands in for the app)
+2 hold
+5 click-at 76,362
+0 say Import from Arc
+6 click-main Import from Arc
+6 hold
