@@ -471,11 +471,11 @@ pub(super) fn shoot_whats_sent_speed() {
         shot.settle();
     };
     shot.save("whats-sent-top", 0, height);
-    for _ in 0..12 {
-        scroll(&mut shot, -200_000.);
+    for _ in 0..8 {
+        scroll(&mut shot, -300.);
     }
-    for n in 0..18 {
-        shot.save(&format!("whats-sent-up-{n:02}"), 0, height);
-        scroll(&mut shot, 300.);
+    for n in 0..40 {
+        shot.save(&format!("whats-sent-down-{n:02}"), 0, height);
+        scroll(&mut shot, -150.);
     }
 }
