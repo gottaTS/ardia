@@ -1,0 +1,793 @@
+diff --git a/crates/ardia-app/src/coordinator/dispatch.rs b/crates/ardia-app/src/coordinator/dispatch.rs
+index 5549593ed8..e4218c256c 100644
+--- a/crates/ardia-app/src/coordinator/dispatch.rs
++++ b/crates/ardia-app/src/coordinator/dispatch.rs
+@@ -233,7 +233,6 @@ impl AppCoordinator {
+     }
+ 
+     fn follow_through(&self, intent: Intent, outcome: &Outcome) {
+-        self.key_history.lock().follow(&outcome.replaced);
+         for tab in &outcome.replacement_tabs {
+             self.open_new_tab_home_in(tab);
+         }
+diff --git a/crates/ardia-app/src/plugins/v3/host/state.rs b/crates/ardia-app/src/plugins/v3/host/state.rs
+index 25f1a03a06..a18e124582 100644
+--- a/crates/ardia-app/src/plugins/v3/host/state.rs
++++ b/crates/ardia-app/src/plugins/v3/host/state.rs
+@@ -561,7 +561,6 @@ mod tests {
+             tabs: vec![ClosedWindowTab {
+                 snapshot: tab_snap(private_profile.as_str(), "https://secret-win.example"),
+                 tab_id: None,
+-                closed_tab_id: None,
+                 active: false,
+             }],
+             groups: Vec::new(),
+@@ -569,7 +568,6 @@ mod tests {
+             closed_at: 3,
+             last_window: false,
+             active_pin: None,
+-            ids: Default::default(),
+             extra: Default::default(),
+         });
+         closed.groups.push(ClosedGroup {
+diff --git a/crates/ardia-app/src/undo_reopen/mod.rs b/crates/ardia-app/src/undo_reopen/mod.rs
+index bf0b00e10e..8cba44c14f 100644
+--- a/crates/ardia-app/src/undo_reopen/mod.rs
++++ b/crates/ardia-app/src/undo_reopen/mod.rs
+@@ -3,11 +3,9 @@ use std::time::{Duration, Instant};
+ use ardia_engine::recent::Ring;
+ use ardia_state::actions::{Action, Reopened};
+ use ardia_state::arrangement::Arrangement;
+-use ardia_state::model::Millis;
+-use ardia_state::replaced_ids::ReplacedIds;
+ use ardia_state::tabs::is_new_tab_url;
+ use ardia_state::windows::WindowKind;
+-use ardia_state::{BrowserState, WindowId};
++use ardia_state::{BrowserState, EntryId, TabId, WindowId};
+ use ardia_ui::primitives::text_editing::{FieldEditState, focused_field};
+ 
+ use crate::coordinator::AppCoordinator;
+@@ -58,48 +56,19 @@ const MAX_REDO: usize = REMEMBERED_MOVES
+     + ardia_state::closed::MAX_CLOSED_WINDOWS;
+ const ONE_GESTURE: Duration = Duration::from_millis(100);
+ 
+-#[derive(Clone)]
+ pub struct SidebarMove {
+     before: Arrangement,
+     after: Arrangement,
+-    last_close: Option<Millis>,
++    newest_closed: Option<EntryId>,
+     at: Instant,
+ }
+ 
+-impl SidebarMove {
+-    fn back(&self) -> Action {
+-        rearrange(&self.after, &self.before)
+-    }
+-
+-    fn again(&self) -> Action {
+-        rearrange(&self.before, &self.after)
+-    }
+-
+-    fn is_shown(&self, now: &Arrangement) -> bool {
+-        self.after.window == now.window && self.after.profile == now.profile
+-    }
+-}
+-
+-#[derive(Default)]
+-struct Passed<'a> {
+-    elsewhere: Vec<&'a Arrangement>,
+-    skipped_here: bool,
+-}
+-
+-impl Passed<'_> {
+-    fn would_strand(&self, state: &BrowserState, moved: &SidebarMove) -> bool {
+-        (self.skipped_here || moved.before.pinned() != moved.after.pinned())
+-            && self.elsewhere.iter().any(|step| step.is_current(state))
+-    }
+-}
+-
+-#[derive(Clone)]
+ enum Redoable {
+     Close(Reopened),
+     Move(SidebarMove),
+ }
+ 
+-#[derive(Clone, Default)]
++#[derive(Default)]
+ pub struct KeyHistory {
+     moves: Ring<SidebarMove, REMEMBERED_MOVES>,
+     redo: Ring<Redoable, MAX_REDO>,
+@@ -114,7 +83,7 @@ impl KeyHistory {
+             return;
+         }
+         self.redo.clear();
+-        let last_close = last_close(state, &before.window);
++        let newest_closed = newest_closed_id(state, &before);
+         if let Some(last) = self.moves.back_mut()
+             && at.duration_since(last.at) < ONE_GESTURE
+             && last.after == before
+@@ -126,61 +95,31 @@ impl KeyHistory {
+         self.moves.push(SidebarMove {
+             before,
+             after,
+-            last_close,
++            newest_closed,
+             at,
+         });
+     }
+ 
+     fn next_move_back(&self, state: &BrowserState) -> Option<Action> {
+-        let now = shown_arrangement(state)?;
+-        let last_close = last_close(state, &now.window);
+-        let mut passed = Passed::default();
+-        for moved in self.moves.iter().rev() {
+-            if !moved.is_shown(&now) {
+-                passed.elsewhere.push(&moved.after);
+-            } else if last_close > moved.last_close {
+-                return None;
+-            } else if moved.after == now {
+-                return (!passed.would_strand(state, moved)).then(|| moved.back());
+-            } else {
+-                passed.skipped_here = true;
+-            }
++        let last = self.moves.back()?;
++        if newest_closed_id(state, &last.after) != last.newest_closed {
++            return None;
+         }
+-        None
++        step_between(state, &last.after, &last.before)
+     }
+ 
+     fn next_redo(&mut self, state: &BrowserState) -> Option<Action> {
+-        let now = shown_arrangement(state)?;
+-        let mut passed = Passed::default();
+-        let mut already_closed = 0;
+-        let mut next = None;
+-        for step in self.redo.iter().rev() {
+-            match step {
+-                Redoable::Move(moved) if !moved.is_shown(&now) => {
+-                    passed.elsewhere.push(&moved.before);
+-                }
+-                Redoable::Move(moved) if moved.before == now => {
+-                    next = (!passed.would_strand(state, moved)).then(|| moved.again());
+-                    break;
+-                }
+-                Redoable::Move(_) => passed.skipped_here = true,
+-                Redoable::Close(_) if !passed.elsewhere.is_empty() => {}
+-                Redoable::Close(reopened) => {
+-                    next = close_again(state, reopened);
+-                    if next.is_some() {
+-                        break;
+-                    }
+-                    already_closed += 1;
+-                }
++        while let Some(last) = self.redo.back() {
++            let next = match last {
++                Redoable::Close(reopened) => close_again(state, reopened),
++                Redoable::Move(moved) => step_between(state, &moved.before, &moved.after),
++            };
++            if next.is_some() {
++                return next;
+             }
++            self.redo.pop_back();
+         }
+-        for _ in 0..already_closed {
+-            let last = |step: &Redoable| matches!(step, Redoable::Close(_));
+-            if let Some(at) = self.redo.iter().rposition(last) {
+-                self.redo.remove(at);
+-            }
+-        }
+-        next
++        None
+     }
+ 
+     fn forget_redo_after(&mut self, state: &BrowserState, action: &Action) {
+@@ -189,57 +128,57 @@ impl KeyHistory {
+         }
+     }
+ 
+-    fn moved_back(&mut self, step: &Action) {
+-        let at = self.moves.iter().rposition(|moved| moved.back() == *step);
+-        if let Some(moved) = at.and_then(|at| self.moves.remove(at)) {
++    fn moved_back(&mut self) {
++        if let Some(moved) = self.moves.pop_back() {
+             self.redo.push(Redoable::Move(moved));
+         }
+     }
+ 
+-    fn moved_again(&mut self, state: &BrowserState, step: &Action) {
+-        let at = self
+-            .redo
+-            .iter()
+-            .rposition(|redo| matches!(redo, Redoable::Move(moved) if moved.again() == *step));
+-        if let Some(Redoable::Move(mut moved)) = at.and_then(|at| self.redo.remove(at)) {
+-            moved.last_close = last_close(state, &moved.after.window);
+-            moved.at = Instant::now() - ONE_GESTURE;
+-            self.moves.push(moved);
++    fn moved_again(&mut self, state: &BrowserState) {
++        match self.redo.pop_back() {
++            Some(Redoable::Move(mut moved)) => {
++                moved.newest_closed = newest_closed_id(state, &moved.after);
++                moved.at = Instant::now() - ONE_GESTURE;
++                self.moves.push(moved);
++            }
++            Some(other) => self.redo.push(other),
++            None => {}
+         }
+     }
+ 
+-    pub(crate) fn follow(&mut self, replaced: &ReplacedIds) {
+-        if replaced.is_empty() {
+-            return;
+-        }
++    fn reopened(&mut self, tabs: &[(TabId, TabId)], reopened: Reopened) {
+         let redo = self.redo.iter_mut().filter_map(|step| match step {
+             Redoable::Move(moved) => Some(moved),
+             Redoable::Close(_) => None,
+         });
+         for moved in self.moves.iter_mut().chain(redo) {
+-            moved.before.follow(replaced);
+-            moved.after.follow(replaced);
++            for (old, new) in tabs {
++                moved.before.rename_tab(old, new);
++                moved.after.rename_tab(old, new);
++            }
+         }
++        self.redo.push(Redoable::Close(reopened));
+     }
+ }
+ 
+-fn rearrange(from: &Arrangement, to: &Arrangement) -> Action {
+-    Action::Rearrange {
+-        from: Box::new(from.clone()),
+-        to: Box::new(to.clone()),
++fn in_window(step: &Action, window: Option<&WindowId>) -> bool {
++    match step {
++        Action::Rearrange { from, .. } => Some(&from.window) == window,
++        _ => true,
+     }
+ }
+ 
+-fn shown_arrangement(state: &BrowserState) -> Option<Arrangement> {
+-    let front = crate::menu_bridge::focused_window(state)?;
+-    let profile = &state.window(front.as_str())?.profile_id;
+-    Arrangement::of(state, &front, profile)
++fn step_between(state: &BrowserState, from: &Arrangement, to: &Arrangement) -> Option<Action> {
++    (from.current(state).as_ref() == Some(from)).then(|| Action::Rearrange {
++        from: Box::new(from.clone()),
++        to: Box::new(to.clone()),
++    })
+ }
+ 
+-fn last_close(state: &BrowserState, window: &WindowId) -> Option<Millis> {
++fn newest_closed_id(state: &BrowserState, arrangement: &Arrangement) -> Option<EntryId> {
+     state
+-        .newest_closed(Some(window))
+-        .map(|entry| entry.closed_at())
++        .newest_closed(Some(&arrangement.window))
++        .map(|entry| entry.id().clone())
+ }
+ 
+ fn close_again(state: &BrowserState, reopened: &Reopened) -> Option<Action> {
+@@ -317,7 +256,12 @@ impl AppCoordinator {
+ 
+     pub fn undo_or_reopen_closed_tab(&self) {
+         let state = self.store().snapshot();
+-        let move_back = self.key_history.lock().next_move_back(&state);
++        let front = crate::menu_bridge::focused_window(&state);
++        let move_back = self
++            .key_history
++            .lock()
++            .next_move_back(&state)
++            .filter(|step| in_window(step, front.as_ref()));
+         let can_step = move_back.is_some() || self.command_enabled("reopenClosedTab", None);
+         let idle = focused_field_is_idle(|field| field.can_undo);
+         if !history_key_acts_on_tabs(&state, key_responder_edits_text(), idle, can_step) {
+@@ -325,9 +269,9 @@ impl AppCoordinator {
+             return;
+         }
+         if let Some(move_back) = move_back {
+-            match self.dispatch_action(move_back.clone()) {
++            match self.dispatch_action(move_back) {
+                 Ok(_) => {
+-                    self.key_history.lock().moved_back(&move_back);
++                    self.key_history.lock().moved_back();
+                     ardia_telemetry::counts::count("undo_key_sidebar_moves");
+                 }
+                 Err(problem) => log::debug!("undo couldn't move the sidebar back: {problem}"),
+@@ -338,7 +282,9 @@ impl AppCoordinator {
+         match self.dispatch_action(Action::ReopenClosed { window }) {
+             Ok(outcome) => {
+                 if let Some(reopened) = outcome.reopened {
+-                    self.key_history.lock().redo.push(Redoable::Close(reopened));
++                    self.key_history
++                        .lock()
++                        .reopened(&outcome.reopened_tabs, reopened);
+                     ardia_telemetry::counts::count("undo_key_reopens");
+                 }
+             }
+@@ -348,7 +294,12 @@ impl AppCoordinator {
+ 
+     pub fn redo_or_close_reopened_tab(&self) {
+         let state = self.store().snapshot();
+-        let redo = self.key_history.lock().next_redo(&state);
++        let front = crate::menu_bridge::focused_window(&state);
++        let redo = self
++            .key_history
++            .lock()
++            .next_redo(&state)
++            .filter(|step| in_window(step, front.as_ref()));
+         let idle = focused_field_is_idle(|field| field.can_redo);
+         let acts =
+             history_key_acts_on_tabs(&state, key_responder_edits_text(), idle, redo.is_some());
+@@ -357,10 +308,10 @@ impl AppCoordinator {
+             return;
+         };
+         let moves = matches!(redo, Action::Rearrange { .. });
+-        match self.dispatch_action(redo.clone()) {
++        match self.dispatch_action(redo) {
+             Ok(_) if moves => {
+                 let after = self.store().snapshot();
+-                self.key_history.lock().moved_again(&after, &redo);
++                self.key_history.lock().moved_again(&after);
+                 ardia_telemetry::counts::count("redo_key_sidebar_moves");
+             }
+             Ok(_) => ardia_telemetry::counts::count("redo_key_recloses"),
+diff --git a/crates/ardia-engine/src/recent.rs b/crates/ardia-engine/src/recent.rs
+index e511279eb6..fe351dc6f5 100644
+--- a/crates/ardia-engine/src/recent.rs
++++ b/crates/ardia-engine/src/recent.rs
+@@ -50,10 +50,6 @@ impl<T, const CAP: usize> Ring<T, CAP> {
+         self.0.back_mut()
+     }
+ 
+-    pub fn remove(&mut self, index: usize) -> Option<T> {
+-        self.0.remove(index)
+-    }
+-
+     pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut T> {
+         self.0.iter_mut()
+     }
+diff --git a/crates/ardia-state/src/actions/group_ops.rs b/crates/ardia-state/src/actions/group_ops.rs
+index ee133b4862..b28010c106 100644
+--- a/crates/ardia-state/src/actions/group_ops.rs
++++ b/crates/ardia-state/src/actions/group_ops.rs
+@@ -594,7 +594,7 @@ impl Tx<'_> {
+         if made.is_empty() {
+             return Err(ActionError::Invalid("the group had no tabs"));
+         }
+-        self.out.replaced.tabs.extend(
++        self.out.reopened_tabs.extend(
+             entry
+                 .closed_tab_ids
+                 .iter()
+diff --git a/crates/ardia-state/src/actions/mod.rs b/crates/ardia-state/src/actions/mod.rs
+index ac4bc921ab..0419fd3720 100644
+--- a/crates/ardia-state/src/actions/mod.rs
++++ b/crates/ardia-state/src/actions/mod.rs
+@@ -111,7 +111,7 @@ pub struct Outcome {
+     pub removed_downloads: Vec<Download>,
+     pub counts: Vec<(&'static str, u64)>,
+     pub reopened: Option<Reopened>,
+-    pub replaced: crate::replaced_ids::ReplacedIds,
++    pub reopened_tabs: Vec<(TabId, TabId)>,
+     pub layout: Option<crate::saved_layout::RestoredLayout>,
+ }
+ 
+diff --git a/crates/ardia-state/src/actions/reduce.rs b/crates/ardia-state/src/actions/reduce.rs
+index 04e715d5b9..1df0c39879 100644
+--- a/crates/ardia-state/src/actions/reduce.rs
++++ b/crates/ardia-state/src/actions/reduce.rs
+@@ -80,9 +80,7 @@ impl BrowserState {
+         }
+         let moved = std::mem::take(&mut tx.sidebar_moves);
+         let restore = tx.window_restore;
+-        let (next, mut out) = next.settled_with(self, now, ids, Some(out), &moved, restore);
+-        out.replaced.settle(self, &next);
+-        Ok((next, out))
++        Ok(next.settled_with(self, now, ids, Some(out), &moved, restore))
+     }
+ 
+     pub(crate) fn reduce_batch(
+@@ -104,10 +102,7 @@ impl BrowserState {
+             return Ok((next, out));
+         }
+         validate_batch_sidebars(&next, self)?;
+-        let (next, mut out) =
+-            next.settled_with(self, now, ids, Some(out), &sidebar_moves, window_restore);
+-        out.replaced.settle(self, &next);
+-        Ok((next, out))
++        Ok(next.settled_with(self, now, ids, Some(out), &sidebar_moves, window_restore))
+     }
+ }
+ 
+diff --git a/crates/ardia-state/src/actions/reopen.rs b/crates/ardia-state/src/actions/reopen.rs
+index dbfdc911da..5c0cdbb7dd 100644
+--- a/crates/ardia-state/src/actions/reopen.rs
++++ b/crates/ardia-state/src/actions/reopen.rs
+@@ -1,7 +1,6 @@
+ use ardia_browsing_core::tab_lifecycle::{LifecyclePolicy, after_reopen};
+ 
+ use super::*;
+-use crate::replaced_ids::ReplacedIds;
+ 
+ pub const CLEAR_SELECTED_TAB_CLOSES: &str = "clear_selected_tab_closes";
+ 
+@@ -322,21 +321,7 @@ impl Tx<'_> {
+         to
+     }
+ 
+-    fn reopen_tab(
+-        &mut self,
+-        entry: &ClosedTab,
+-        requested: Option<&WindowId>,
+-    ) -> Result<TabId, ActionError> {
+-        let tab = self.restore_tab(entry, requested)?;
+-        let old = entry.tab_id.clone();
+-        self.out
+-            .replaced
+-            .tabs
+-            .extend(old.map(|old| (old, tab.clone())));
+-        Ok(tab)
+-    }
+-
+-    fn restore_tab(
++    pub(super) fn restore_tab(
+         &mut self,
+         entry: &ClosedTab,
+         requested: Option<&WindowId>,
+@@ -647,7 +632,6 @@ impl Tx<'_> {
+             made.push(tab.id.clone());
+             tabs.insert(tab.id.clone(), Arc::new(tab));
+         }
+-        self.out.replaced = ReplacedIds::of_window(entry, &made, &mut w, self.closed_mut());
+         for t in &made {
+             self.note_tab(t, Topics::TABS, false);
+         }
+@@ -775,7 +759,7 @@ impl Tx<'_> {
+                 .get(owner)
+                 .and_then(|list| list.iter().find(|c| c.id == *id))
+             {
+-                self.reopen_tab(entry, Some(owner))?;
++                self.restore_tab(entry, Some(owner))?;
+             }
+         } else if let Some(entry) = closed
+             .tabs
+@@ -783,7 +767,7 @@ impl Tx<'_> {
+             .chain(closed.cleaned_tabs.iter())
+             .find(|c| c.id == *id)
+         {
+-            self.reopen_tab(entry, requested)?;
++            self.restore_tab(entry, requested)?;
+         } else if let Some(entry) = closed.windows.iter().find(|c| c.id == *id) {
+             self.restore_window(entry, WindowRestore::History)?;
+         } else if let Some(entry) = closed
+@@ -809,7 +793,13 @@ impl Tx<'_> {
+             .ok_or(ActionError::Invalid("nothing was closed recently"))?;
+         let closed = Arc::clone(&self.s.closed);
+         let reopened = match closed.newest(|e| e.id() == &id) {
+-            Some(ClosedEntry::Tab(entry)) => Reopened::Tab(self.reopen_tab(entry, window)?),
++            Some(ClosedEntry::Tab(entry)) => {
++                let tab = self.restore_tab(entry, window)?;
++                self.out
++                    .reopened_tabs
++                    .extend(entry.tab_id.clone().map(|old| (old, tab.clone())));
++                Reopened::Tab(tab)
++            }
+             Some(ClosedEntry::Window(entry)) => {
+                 Reopened::Window(self.restore_window(entry, WindowRestore::History)?)
+             }
+diff --git a/crates/ardia-state/src/actions/window_ops.rs b/crates/ardia-state/src/actions/window_ops.rs
+index 556ba560ce..87d467eb7a 100644
+--- a/crates/ardia-state/src/actions/window_ops.rs
++++ b/crates/ardia-state/src/actions/window_ops.rs
+@@ -319,7 +319,6 @@ impl Tx<'_> {
+                     snapshot: t.snapshot(),
+                     active: active.contains(&t.id),
+                     tab_id: Some(t.history_key()),
+-                    closed_tab_id: Some(t.id.clone()),
+                 })
+                 .collect(),
+             extra: TabGroup::closed_chromium_ids(&self.s.groups, groups.iter().map(|g| &g.id)),
+@@ -328,7 +327,6 @@ impl Tx<'_> {
+             closed_at: self.now,
+             last_window: keeps,
+             active_pin,
+-            ids: crate::replaced_ids::ClosedWindowIds::of(self.s, w),
+         })
+     }
+ 
+diff --git a/crates/ardia-state/src/arrangement.rs b/crates/ardia-state/src/arrangement.rs
+index 98d031ee85..e5bb1cefd7 100644
+--- a/crates/ardia-state/src/arrangement.rs
++++ b/crates/ardia-state/src/arrangement.rs
+@@ -1,9 +1,6 @@
+-use std::collections::HashMap;
+-
+ use crate::actions::Action;
+ use crate::groups::TabGroup;
+ use crate::model::TabPin;
+-use crate::replaced_ids::ReplacedIds;
+ use crate::state::BrowserState;
+ use crate::{ProfileId, TabId, WindowId};
+ 
+@@ -61,20 +58,19 @@ impl Arrangement {
+                 pinned_url: tab.pinned_url.clone(),
+             })
+             .collect();
+-        let groups: Vec<TabGroup> = state
++        let mut groups: Vec<TabGroup> = state
+             .groups
+             .values()
+             .filter(|g| g.window_id == *window && g.profile_id == *profile)
+             .map(|g| (**g).clone())
+             .collect();
+-        let mut arrangement = Arrangement {
++        groups.sort_by(|a, b| a.id.as_str().cmp(b.id.as_str()));
++        Some(Arrangement {
+             window: window.clone(),
+             profile: profile.clone(),
+             tabs,
+             groups,
+-        };
+-        arrangement.sort_groups();
+-        Some(arrangement)
++        })
+     }
+ 
+     pub fn current(&self, state: &BrowserState) -> Option<Arrangement> {
+@@ -128,55 +124,15 @@ impl Arrangement {
+                 .all(|tab| other.tabs.iter().any(|t| t.id == tab.id))
+     }
+ 
+-    pub fn is_current(&self, state: &BrowserState) -> bool {
+-        self.current(state).as_ref() == Some(self)
+-    }
+-
+-    pub fn pinned(&self) -> Arrangement {
+-        let mut pinned = self.clone();
+-        pinned.groups.retain(|g| g.pinned);
+-        let folders = &pinned.groups;
+-        pinned
+-            .tabs
+-            .retain(|t| t.pin.is_some() || folders.iter().any(|g| g.tab_ids.contains(&t.id)));
+-        pinned
+-    }
+-
+-    pub fn follow(&mut self, replaced: &ReplacedIds) {
+-        if let Some((_, new)) = replaced.window.as_ref().filter(|w| w.0 == self.window) {
+-            self.window = new.clone();
+-            self.groups
+-                .iter_mut()
+-                .for_each(|g| g.window_id = new.clone());
+-        }
+-        let tabs: HashMap<_, _> = replaced.tabs.iter().map(|(old, new)| (old, new)).collect();
+-        let follow_tab = |id: &mut TabId| {
+-            if let Some(new) = tabs.get(id) {
+-                *id = (*new).clone();
++    pub fn rename_tab(&mut self, from: &TabId, to: &TabId) {
++        let swap = |id: &mut TabId| {
++            if id == from {
++                *id = to.clone();
+             }
+         };
+-        self.tabs.iter_mut().for_each(|tab| follow_tab(&mut tab.id));
+-        for group in &mut self.groups {
+-            group
+-                .tab_ids
+-                .iter_mut()
+-                .chain(group.shown_tab_ids.iter_mut().flatten())
+-                .chain(&mut group.pinned_opener_id)
+-                .for_each(follow_tab);
+-            for (old, new) in &replaced.folders {
+-                if group.id == *old {
+-                    group.id = new.clone();
+-                    group.pin_key.get_or_insert_with(|| old.to_string());
+-                }
+-                if group.parent_id.as_ref() == Some(old) {
+-                    group.parent_id = Some(new.clone());
+-                }
+-            }
+-        }
+-        self.sort_groups();
+-    }
+-
+-    fn sort_groups(&mut self) {
+-        self.groups.sort_by(|a, b| a.id.as_str().cmp(b.id.as_str()));
++        self.tabs.iter_mut().for_each(|tab| swap(&mut tab.id));
++        self.groups
++            .iter_mut()
++            .for_each(|g| g.tab_ids.iter_mut().for_each(swap));
+     }
+ }
+diff --git a/crates/ardia-state/src/closed.rs b/crates/ardia-state/src/closed.rs
+index dca67ea6db..726caf4762 100644
+--- a/crates/ardia-state/src/closed.rs
++++ b/crates/ardia-state/src/closed.rs
+@@ -176,8 +176,6 @@ pub struct ClosedWindowTab {
+         deserialize_with = "json::lenient"
+     )]
+     pub tab_id: Option<TabId>,
+-    #[serde(skip)]
+-    pub closed_tab_id: Option<TabId>,
+ }
+ 
+ #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+@@ -287,8 +285,6 @@ pub struct ClosedWindow {
+         deserialize_with = "json::lenient"
+     )]
+     pub active_pin: Option<String>,
+-    #[serde(skip)]
+-    pub ids: crate::replaced_ids::ClosedWindowIds,
+     #[serde(flatten)]
+     pub extra: Fields,
+ }
+@@ -616,7 +612,12 @@ impl ClosedLists {
+     }
+ 
+     pub fn remove(&mut self, id: &str) -> bool {
+-        let before = self.count();
++        let before = self.tabs.len()
++            + self.windows.len()
++            + self.groups.len()
++            + self.deleted_groups.len()
++            + self.cleaned_tabs.len()
++            + self.private_cleaned_len();
+         self.tabs.retain(|c| c.id != id);
+         self.windows.retain(|c| c.id != id);
+         self.groups.retain(|c| c.id != id);
+@@ -625,16 +626,17 @@ impl ClosedLists {
+         for list in self.private_cleaned.values_mut() {
+             list.retain(|c| c.id != id);
+         }
+-        before != self.count()
++        before
++            != self.tabs.len()
++                + self.windows.len()
++                + self.groups.len()
++                + self.deleted_groups.len()
++                + self.cleaned_tabs.len()
++                + self.private_cleaned_len()
+     }
+ 
+-    fn count(&self) -> usize {
+-        self.tabs.len()
+-            + self.windows.len()
+-            + self.groups.len()
+-            + self.deleted_groups.len()
+-            + self.cleaned_tabs.len()
+-            + self.private_cleaned.values().map(Vec::len).sum::<usize>()
++    fn private_cleaned_len(&self) -> usize {
++        self.private_cleaned.values().map(Vec::len).sum()
+     }
+ 
+     pub fn forget_launch_hints(&mut self) {
+diff --git a/crates/ardia-state/src/lib.rs b/crates/ardia-state/src/lib.rs
+index 9d2d4387c5..ab45ece187 100644
+--- a/crates/ardia-state/src/lib.rs
++++ b/crates/ardia-state/src/lib.rs
+@@ -48,7 +48,6 @@ pub mod plist;
+ pub mod plugin_pages;
+ pub mod profile_circles;
+ pub mod profiles;
+-pub mod replaced_ids;
+ pub mod saved_layout;
+ pub mod settings;
+ pub mod settled;
+diff --git a/crates/ardia-state/src/replaced_ids.rs b/crates/ardia-state/src/replaced_ids.rs
+deleted file mode 100644
+index 25fefd2ace..0000000000
+--- a/crates/ardia-state/src/replaced_ids.rs
++++ /dev/null
+@@ -1,110 +0,0 @@
+-use std::collections::HashMap;
+-
+-use crate::closed::{ClosedLists, ClosedWindow};
+-use crate::state::BrowserState;
+-use crate::windows::BrowserWindow;
+-use crate::{GroupId, ProfileId, TabId, WindowId};
+-
+-#[derive(Clone, Debug, PartialEq)]
+-struct Pinned<Id> {
+-    id: Id,
+-    profile: ProfileId,
+-    key: String,
+-}
+-
+-#[derive(Clone, Debug, Default, PartialEq)]
+-pub struct ClosedWindowIds {
+-    window: WindowId,
+-    pins: Vec<Pinned<TabId>>,
+-    folders: Vec<Pinned<GroupId>>,
+-}
+-
+-impl ClosedWindowIds {
+-    pub(crate) fn of(state: &BrowserState, window: &BrowserWindow) -> Self {
+-        ClosedWindowIds {
+-            window: window.id.clone(),
+-            pins: window
+-                .tab_ids
+-                .iter()
+-                .filter(|id| state.in_pinned_container(id.as_str()))
+-                .filter_map(|id| state.tabs.get(id))
+-                .map(|tab| Pinned {
+-                    id: tab.id.clone(),
+-                    profile: tab.profile_id.clone(),
+-                    key: tab.pin_key().to_owned(),
+-                })
+-                .collect(),
+-            folders: state
+-                .groups
+-                .values()
+-                .filter(|group| group.pinned && group.window_id == window.id)
+-                .map(|group| Pinned {
+-                    id: group.id.clone(),
+-                    profile: group.profile_id.clone(),
+-                    key: group.pin_key().to_owned(),
+-                })
+-                .collect(),
+-        }
+-    }
+-}
+-
+-fn matched<Id: Clone>(old: &[Pinned<Id>], new: &[Pinned<Id>]) -> Vec<(Id, Id)> {
+-    let by_key: HashMap<_, _> = new.iter().map(|p| ((&p.profile, &p.key), &p.id)).collect();
+-    old.iter()
+-        .filter_map(|p| Some((p.id.clone(), (*by_key.get(&(&p.profile, &p.key))?).clone())))
+-        .collect()
+-}
+-
+-#[derive(Clone, Debug, Default, PartialEq)]
+-pub struct ReplacedIds {
+-    pub window: Option<(WindowId, WindowId)>,
+-    pub tabs: Vec<(TabId, TabId)>,
+-    pub folders: Vec<(GroupId, GroupId)>,
+-}
+-
+-impl ReplacedIds {
+-    pub fn is_empty(&self) -> bool {
+-        self.window.is_none() && self.tabs.is_empty() && self.folders.is_empty()
+-    }
+-
+-    pub(crate) fn of_window(
+-        entry: &ClosedWindow,
+-        tabs: &[TabId],
+-        window: &mut BrowserWindow,
+-        closed: &mut ClosedLists,
+-    ) -> Self {
+-        let old = &entry.ids.window;
+-        if old.as_str().is_empty() {
+-            return ReplacedIds::default();
+-        }
+-        let of_tabs = closed.tabs.iter_mut().chain(&mut closed.cleaned_tabs);
+-        let of_groups = closed.groups.iter_mut().chain(&mut closed.deleted_groups);
+-        of_tabs
+-            .map(|entry| &mut entry.window_id)
+-            .chain(of_groups.map(|entry| &mut entry.window_id))
+-            .chain(window.emptied_profiles.iter_mut().map(|e| &mut e.window_id))
+-            .filter(|id| *id == old)
+-            .for_each(|id| *id = window.id.clone());
+-        let old_tabs = entry.tabs.iter().map(|tab| tab.closed_tab_id.clone());
+-        ReplacedIds {
+-            window: Some((old.clone(), window.id.clone())),
+-            tabs: old_tabs
+-                .zip(tabs)
+-                .filter_map(|(old, new)| Some((old?, new.clone())))
+-                .collect(),
+-            folders: Vec::new(),
+-        }
+-    }
+-
+-    pub(crate) fn settle(&mut self, before: &BrowserState, after: &BrowserState) {
+-        if let Some((old, new)) = &self.window
+-            && let Some(closed) = before.closed.windows.iter().find(|c| c.ids.window == *old)
+-            && let Some(window) = after.windows.get(new)
+-        {
+-            let now = ClosedWindowIds::of(after, window);
+-            self.tabs.extend(matched(&closed.ids.pins, &now.pins));
+-            self.folders = matched(&closed.ids.folders, &now.folders);
+-        }
+-        self.tabs.retain(|(old, _)| !after.tabs.contains_key(old));
+-    }
+-}
