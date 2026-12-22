@@ -4,10 +4,27 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
-use super::plan::{Finished, Ledger};
+use super::plan::{Finished, Ledger, may_restore_over};
 use super::{Options, Validate};
 
+#[cfg(test)]
+mod retry_tests;
+
 pub(crate) const RETRY_AFTER: Duration = Duration::from_secs(1);
+pub(crate) const LONGEST_RETRY: Duration = Duration::from_secs(30);
+
+fn retry_after(refusals: u32) -> Duration {
+    RETRY_AFTER
+        .saturating_mul(1 << refusals.saturating_sub(1).min(5))
+        .min(LONGEST_RETRY)
+}
+
+fn out_of_space(problem: &io::Error) -> bool {
+    matches!(
+        problem.kind(),
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded
+    )
+}
 
 pub(crate) type WriteFn = fn(&Path, &[u8], Options) -> io::Result<()>;
 
@@ -17,6 +34,8 @@ struct Entry {
     options: Options,
     unless_valid: Option<Validate>,
     retry_at: Option<Instant>,
+    refusals: u32,
+    out_of_space: bool,
 }
 
 #[derive(Default)]
@@ -66,33 +85,40 @@ fn next_job(queue: &mut Queue, now: Instant) -> Option<Job> {
     })
 }
 
-fn finish(queue: &mut Queue, job: &Job, ok: bool) {
+fn finish(queue: &mut Queue, job: &Job, outcome: io::Result<()>, now: Instant) {
     let Some(entry) = queue.entries.get_mut(&job.path) else {
         return;
     };
-    if entry.ledger.finish(job.ticket, ok) == Finished::Retry {
-        entry.retry_at = Some(Instant::now() + RETRY_AFTER);
+    match &outcome {
+        Ok(()) => entry.refusals = 0,
+        Err(_) => entry.refusals = entry.refusals.saturating_add(1),
+    }
+    entry.out_of_space = outcome.as_ref().is_err_and(out_of_space);
+    if entry.ledger.finish(job.ticket, outcome.is_ok()) == Finished::Retry {
+        entry.retry_at = Some(now + retry_after(entry.refusals));
     }
     if entry.ledger.settled() {
         queue.entries.remove(&job.path);
     }
+    if outcome.is_ok() {
+        for entry in queue.entries.values_mut().filter(|e| e.out_of_space) {
+            entry.retry_at = None;
+        }
+    }
 }
 
 fn still_broken(path: &Path, valid: Validate) -> bool {
-    match super::read_bounded(path, super::MAX_BACKUP_CHECK_BYTES) {
-        Ok(Some(bytes)) => !valid(&bytes),
-        Ok(None) => false,
-        Err(_) => true,
-    }
+    let current = super::read_bounded(path, super::MAX_BACKUP_CHECK_BYTES);
+    may_restore_over(super::health(&current, valid))
 }
 
-fn run_job(inner: &Inner, job: &Job) -> bool {
+fn run_job(inner: &Inner, job: &Job) -> io::Result<()> {
     if let Some(valid) = job.unless_valid
         && !still_broken(&job.path, valid)
     {
-        return super::sync_folder(super::folder_of(&job.path)).is_ok();
+        return super::sync_folder(super::folder_of(&job.path));
     }
-    (inner.write)(&job.path, &job.bytes, job.options).is_ok()
+    (inner.write)(&job.path, &job.bytes, job.options)
 }
 
 fn work(inner: &Inner) {
@@ -100,9 +126,9 @@ fn work(inner: &Inner) {
     loop {
         if let Some(job) = next_job(&mut queue, Instant::now()) {
             drop(queue);
-            let ok = run_job(inner, &job);
+            let outcome = run_job(inner, &job);
             queue = lock(inner);
-            finish(&mut queue, &job, ok);
+            finish(&mut queue, &job, outcome, Instant::now());
             inner.settled.notify_all();
             continue;
         }
@@ -138,9 +164,9 @@ fn run_one_inline(inner: &Inner) -> bool {
         return false;
     };
     drop(queue);
-    let ok = run_job(inner, &job);
+    let outcome = run_job(inner, &job);
     queue = lock(inner);
-    finish(&mut queue, &job, ok);
+    finish(&mut queue, &job, outcome, Instant::now());
     drop(queue);
     inner.settled.notify_all();
     true
@@ -150,9 +176,9 @@ fn run_inline(inner: &Inner) {
     let mut queue = lock(inner);
     while let Some(job) = next_job(&mut queue, Instant::now()) {
         drop(queue);
-        let ok = run_job(inner, &job);
+        let outcome = run_job(inner, &job);
         queue = lock(inner);
-        finish(&mut queue, &job, ok);
+        finish(&mut queue, &job, outcome, Instant::now());
     }
     inner.settled.notify_all();
 }
@@ -208,6 +234,8 @@ impl Writer {
             options,
             unless_valid,
             retry_at: None,
+            refusals: 0,
+            out_of_space: false,
         });
         let ticket = entry.ledger.submit();
         entry.bytes = bytes;
@@ -247,6 +275,7 @@ impl Writer {
             for (path, entry) in &mut queue.entries {
                 if only.is_none_or(|only| only == path) {
                     entry.retry_at = None;
+                    entry.refusals = 0;
                 }
             }
         };
