@@ -21,23 +21,35 @@ const source = resolve(dirname(fileURLToPath(import.meta.url)), "../../tools/tri
 
 export class UsageError extends Error {}
 
+const systems = {
+  linux: { file: "linux.c", flags: ["-shared", "-Wno-nonnull-compare", "-static-libgcc"], libraries: ["-ldl"], preload: "LD_PRELOAD" },
+  darwin: { file: "macos.c", flags: ["-dynamiclib"], libraries: [], preload: "DYLD_INSERT_LIBRARIES" },
+};
+
+function thisSystem(platform = process.platform) {
+  const system = systems[platform];
+  if (!system) throw new UsageError(`there is no recorder for ${platform} yet`);
+  return system;
+}
+
 export function build(out) {
-  if (process.platform !== "linux") throw new UsageError("the recorder is only written for Linux so far");
+  const { file, flags, libraries } = thisSystem();
   mkdirSync(dirname(resolve(out)), { recursive: true });
-  const args = ["-std=gnu11", "-O2", "-g", "-fPIC", "-shared", "-fvisibility=hidden", "-fno-omit-frame-pointer", "-Wall", "-Wextra", "-Wno-nonnull-compare"];
-  const done = spawnSync("cc", [...args, "-static-libgcc", "-o", resolve(out), "linux.c", "recorder.c", "-ldl"], { cwd: source, stdio: ["ignore", "inherit", "inherit"] });
+  const shared = ["-std=gnu11", "-O2", "-g", "-fPIC", "-fvisibility=hidden", "-fno-omit-frame-pointer", "-Wall", "-Wextra", "-Werror"];
+  const done = spawnSync("cc", [...shared, ...flags, "-o", resolve(out), file, "recorder.c", ...libraries], { cwd: source, stdio: ["ignore", "inherit", "inherit"] });
   if (done.status !== 0) throw new Error("compiling the recorder failed");
   return resolve(out);
 }
 
-export function recorderEnv(library, folder, { program, allThreads = false } = {}, base = process.env) {
-  const env = { ...base, LD_PRELOAD: [library, base.LD_PRELOAD].filter(Boolean).join(":"), ARDIA_TRIPWIRE_DIR: resolve(folder) };
+export function recorderEnv(library, folder, { program, allThreads = false } = {}, base = process.env, platform = process.platform) {
+  const { preload } = thisSystem(platform);
+  const env = { ...base, [preload]: [library, base[preload]].filter(Boolean).join(":"), ARDIA_TRIPWIRE_DIR: resolve(folder) };
   if (program) env.ARDIA_TRIPWIRE_PROGRAM = program;
   if (allThreads) env.ARDIA_TRIPWIRE_THREADS = "all";
   return env;
 }
 
-export function selftestProblems(waits, [before, afterWorker, end]) {
+export function selftestProblems(waits, [before, afterWorker, end], platform = process.platform) {
   const problems = [];
   const expect = (kind, call, site, target = "") => {
     const found = waits.find((wait) => wait.kind === kind && wait.call === call && wait.target.includes(target) && wait.stack.some(({ name }) => name === site));
@@ -48,17 +60,17 @@ export function selftestProblems(waits, [before, afterWorker, end]) {
   expect("flush", "fsync", "wait_for_a_file", "probe");
   expect("condition", "pthread_cond_wait", "wait_for_a_condition");
   expect("join", "pthread_join", "wait_for_a_condition");
-  expect("socket", "recv", "wait_for_a_socket", "socket:pair");
+  expect("socket", platform === "linux" ? "recv" : "recvfrom", "wait_for_a_socket", "socket:pair");
   expect("poll", "poll", "wait_for_a_socket", "socket:pair");
-  expect("lock", "futex", "wait_for_a_futex", "with a limit");
+  if (platform === "linux") expect("lock", "futex", "wait_for_a_lock", "with a limit");
   expect("process", "fork", "wait_for_a_program");
   expect("process", "waitpid", "wait_for_a_program");
-  expect("semaphore", "sem_wait", "wait_for_a_semaphore");
+  expect("semaphore", platform === "linux" ? "sem_wait" : "dispatch_semaphore_wait", "wait_for_a_semaphore");
   expect("file", "stat", "main", "/no/such/file");
   if (before < 3) problems.push(`three calls came before the first point, but it reads ${before}`);
   if (afterWorker !== before) problems.push("a worker's file read was recorded as the main thread's");
   if (end <= afterWorker) problems.push("the points don't move");
-  if (waits.some((wait) => wait.call === "send")) problems.push("a send that can't block was recorded");
+  if (waits.some((wait) => wait.call.startsWith("send"))) problems.push("a send that can't block was recorded");
   const polls = waits.filter((wait) => wait.kind === "poll").reduce((sum, wait) => sum + wait.count, 0);
   if (polls !== 1) problems.push(`one poll can block, but ${polls} were recorded`);
   return problems;
@@ -69,7 +81,7 @@ function selftest() {
   try {
     const library = build(join(work, RECORDER));
     const program = join(work, "selftest");
-    const compiled = spawnSync("cc", ["-O1", "-g", "-o", program, "selftest.c", "-lpthread", "-ldl"], { cwd: source, stdio: ["ignore", "inherit", "inherit"] });
+    const compiled = spawnSync("cc", ["-O1", "-g", "-o", program, "selftest.c", ...thisSystem().libraries], { cwd: source, stdio: ["ignore", "inherit", "inherit"] });
     if (compiled.status !== 0) throw new Error("compiling the selftest failed");
     const folder = join(work, "out");
     mkdirSync(folder);

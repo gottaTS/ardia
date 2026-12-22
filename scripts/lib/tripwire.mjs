@@ -5,7 +5,7 @@ import { join } from "node:path";
 const MAGIC = 0x3230455249575254n;
 const HEADER_BYTES = 312;
 const UNKNOWN_MODULE = 0xffff;
-export const RECORDER = "libtripwire.so";
+export const RECORDER = process.platform === "darwin" ? "libtripwire.dylib" : "libtripwire.so";
 
 export const KINDS = [
   "none",
@@ -201,6 +201,7 @@ export class Namer {
     this.symbols = symbols;
     this.tools = tools;
     this.known = new Map();
+    this.underscored = process.platform === "darwin";
   }
 
   learn(modules, entries) {
@@ -232,7 +233,9 @@ export class Namer {
   name(modules, { module, offset }) {
     if (module === UNKNOWN_MODULE) return "?";
     const { path, buildId } = modules[module];
-    return this.known.get(buildId || path)?.get(offset - 1) || `${path.split("/").pop()}+0x${offset.toString(16)}`;
+    const name = this.known.get(buildId || path)?.get(offset - 1);
+    if (name) return this.underscored ? name.replace(/^_/, "") : name;
+    return `${path.split("/").pop()}+0x${offset.toString(16)}`;
   }
 }
 

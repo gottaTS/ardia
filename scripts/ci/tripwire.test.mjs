@@ -129,11 +129,13 @@ test("kinds and layout match the recorder's header", () => {
 });
 
 test("the recorder goes before anything already preloaded", () => {
-  const env = recorderEnv("/r.so", "/out", { program: "ardia", allThreads: true }, { LD_PRELOAD: "/other.so" });
+  const env = recorderEnv("/r.so", "/out", { program: "ardia", allThreads: true }, { LD_PRELOAD: "/other.so" }, "linux");
   assert.equal(env.LD_PRELOAD, "/r.so:/other.so");
   assert.equal(env.ARDIA_TRIPWIRE_PROGRAM, "ardia");
   assert.equal(env.ARDIA_TRIPWIRE_THREADS, "all");
-  assert.equal(recorderEnv("/r.so", "/out", {}, {}).LD_PRELOAD, "/r.so");
+  assert.equal(recorderEnv("/r.so", "/out", {}, {}, "linux").LD_PRELOAD, "/r.so");
+  assert.equal(recorderEnv("/r.dylib", "/out", {}, {}, "darwin").DYLD_INSERT_LIBRARIES, "/r.dylib");
+  assert.throws(() => recorderEnv("/r", "/out", {}, {}, "win32"), /no recorder for win32/);
 });
 
 test("the selftest fails when nothing was seen", () => {
