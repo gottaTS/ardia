@@ -265,9 +265,14 @@ fn every_crash_opens_a_whole_session(refused: Refused) {
     let mut checked = 0;
     let mut broken = Vec::new();
     let lockable = !locks().is_empty();
-    for start in starts()
+    let cuts = [
+        PowerCut::LosesAnyChangeBeforeAFolderSync,
+        PowerCut::LosesAnyNameOfAnUnsyncedFile,
+    ];
+    for (cut, start) in cuts
         .into_iter()
-        .filter(|start| lockable || !start.locked)
+        .flat_map(|cut| starts().into_iter().map(move |start| (cut, start)))
+        .filter(|(_, start)| lockable || !start.locked)
     {
         let dir = tempfile::tempdir().unwrap();
         show(dir.path(), &mut Folder::new(), &start.files);
@@ -293,7 +298,7 @@ fn every_crash_opens_a_whole_session(refused: Refused) {
             ..Dirty::default()
         };
         let data = files.dir().clone();
-        let (saved, trace) = record(dir.path(), refused, || {
+        let (saved, trace) = record(dir.path(), refused, cut, || {
             save_dirty(&data, &mut files, &mut guard, None, &next, dirty, NOW)
         });
         let mut shown = read_folder(dir.path());
@@ -320,36 +325,33 @@ fn every_crash_opens_a_whole_session(refused: Refused) {
             old.json.contains(".example/"),
             old.source != SessionSource::Fresh
         );
-        for cut in [
-            PowerCut::LosesAnyUnsyncedChange,
-            PowerCut::LosesTheLatestChangesWithoutFolderSyncs,
-        ] {
-            for (when, folder) in crash_folders(&start.files, &trace, cut) {
-                show(dir.path(), &mut shown, &folder);
-                for (name, text) in folder.iter().filter(|(name, _)| name.starts_with('.')) {
-                    let whole = serde_json::from_slice::<Value>(text).is_ok();
-                    assert!(!(whole && is_cut_short(text)), "{when}: {name} is whole");
-                }
-                let in_place = if left_alone {
-                    folder.get(SESSION) == start.files.get(SESSION)
-                } else {
-                    folder.contains_key(SESSION) || !start.files.contains_key(SESSION)
-                };
-                let kept = start
-                    .kept
-                    .iter()
-                    .all(|name| holds(&folder, &start.files[*name]));
-                for ((open, old), new) in launches.iter().zip(&before).zip(&after) {
-                    let opened = open(dir.path());
-                    let whole = opened.json == old.json || opened.json == new.json;
-                    let pins = opened.pins.is_superset(&old.pins);
-                    checked += 1;
-                    if !(whole && in_place && pins && kept) {
-                        broken.push(format!(
-                            "{}, {cut:?}, {when}: whole {whole}, session.json there {in_place}, pins {pins}, original kept {kept}, opened {:?}",
+        for crash in crash_folders(&start.files, &trace, cut) {
+            let (when, folder) = (crash.when, crash.files);
+            let finished = crash.finished && !saved.failed.any();
+            show(dir.path(), &mut shown, &folder);
+            for (name, text) in folder.iter().filter(|(name, _)| name.starts_with('.')) {
+                let whole = serde_json::from_slice::<Value>(text).is_ok();
+                assert!(!(whole && is_cut_short(text)), "{when}: {name} is whole");
+            }
+            let in_place = if left_alone {
+                folder.get(SESSION) == start.files.get(SESSION)
+            } else {
+                folder.contains_key(SESSION) || !start.files.contains_key(SESSION)
+            };
+            let kept = start
+                .kept
+                .iter()
+                .all(|name| holds(&folder, &start.files[*name]));
+            for ((open, old), new) in launches.iter().zip(&before).zip(&after) {
+                let opened = open(dir.path());
+                let whole = opened.json == new.json || !finished && opened.json == old.json;
+                let pins = opened.pins.is_superset(&old.pins);
+                checked += 1;
+                if !(whole && in_place && pins && kept) {
+                    broken.push(format!(
+                            "{}, {cut:?}, {when}, finished {finished}: whole {whole}, session.json there {in_place}, pins {pins}, original kept {kept}, opened {:?}",
                             start.name, opened.source
                         ));
-                    }
                 }
             }
         }

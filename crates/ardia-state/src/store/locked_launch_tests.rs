@@ -4,7 +4,9 @@ use super::crash_tests::{
 use super::*;
 use crate::persistence::lock_tests::{locks, without_waiting};
 use crate::persistence::session::{SESSION, SessionSource};
-use crate::persistence::test_support::{Folder, Refused, Trace, read_folder, record, show};
+use crate::persistence::test_support::{
+    Folder, PowerCut, Refused, Trace, read_folder, record, show,
+};
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
@@ -47,17 +49,22 @@ impl Run {
             ..Dirty::default()
         };
         let data = self.opened.files.dir().clone();
-        let (saved, trace) = record(root, Refused::Nothing, || {
-            save_dirty(
-                &data,
-                &mut self.opened.files,
-                &mut self.guard,
-                None,
-                &self.opened.state,
-                dirty,
-                NOW,
-            )
-        });
+        let (saved, trace) = record(
+            root,
+            Refused::Nothing,
+            PowerCut::LosesAnyChangeBeforeAFolderSync,
+            || {
+                save_dirty(
+                    &data,
+                    &mut self.opened.files,
+                    &mut self.guard,
+                    None,
+                    &self.opened.state,
+                    dirty,
+                    NOW,
+                )
+            },
+        );
         (!saved.failed.any(), trace)
     }
 }

@@ -24,13 +24,14 @@ pub(crate) enum Refused {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PowerCut {
-    LosesAnyUnsyncedChange,
-    LosesTheLatestChangesWithoutFolderSyncs,
+    LosesAnyChangeBeforeAFolderSync,
+    LosesAnyNameOfAnUnsyncedFile,
 }
 
 struct Recording {
     root: PathBuf,
     refused: Refused,
+    cut: PowerCut,
     trace: Trace,
 }
 
@@ -76,6 +77,14 @@ pub(super) fn folder_synced() -> bool {
     at(Step::FolderSynced)
 }
 
+pub(super) fn settle(file: &std::fs::File, to: &Path, root: &Path) -> Option<io::Result<()>> {
+    let cut = RECORDING.with_borrow(|recording| recording.as_ref().map(|seen| seen.cut))?;
+    Some(match cut {
+        PowerCut::LosesAnyChangeBeforeAFolderSync => super::settle_folder::settle(file, to, root),
+        PowerCut::LosesAnyNameOfAnUnsyncedFile => super::settle_file::settle(file, to, root),
+    })
+}
+
 pub(super) fn refuse_from(level: Refused) -> io::Result<()> {
     RECORDING.with_borrow(|recording| match recording {
         Some(recording) if recording.refused >= level => {
@@ -85,10 +94,16 @@ pub(super) fn refuse_from(level: Refused) -> io::Result<()> {
     })
 }
 
-pub(crate) fn record<T>(root: &Path, refused: Refused, save: impl FnOnce() -> T) -> (T, Trace) {
+pub(crate) fn record<T>(
+    root: &Path,
+    refused: Refused,
+    cut: PowerCut,
+    save: impl FnOnce() -> T,
+) -> (T, Trace) {
     RECORDING.set(Some(Recording {
         root: root.to_path_buf(),
         refused,
+        cut,
         trace: Vec::new(),
     }));
     let saved = save();
@@ -162,33 +177,36 @@ impl Disk {
         }
     }
 
-    fn landings(&self, cut: PowerCut) -> Vec<Names> {
-        let count = self.pending.len();
-        let kept: Vec<Vec<bool>> = match cut {
-            PowerCut::LosesAnyUnsyncedChange => {
-                assert!(count < 12, "too many changes without a folder sync");
-                (0..1usize << count)
-                    .map(|mask| (0..count).map(|bit| mask >> bit & 1 == 1).collect())
-                    .collect()
+    fn land_names_of(&mut self, file: usize) {
+        let pending = std::mem::take(&mut self.pending);
+        for change in pending {
+            if change.iter().any(|(_, named)| *named == Some(file)) {
+                renamed(&mut self.landed, &change);
+            } else {
+                self.pending.push(change);
             }
-            PowerCut::LosesTheLatestChangesWithoutFolderSyncs => (0..=count)
-                .map(|end| (0..count).map(|at| at < end).collect())
-                .collect(),
-        };
-        kept.into_iter()
+        }
+    }
+
+    fn landings(&self) -> Vec<Names> {
+        let count = self.pending.len();
+        assert!(count < 12, "too many unsynced changes");
+        (0..1usize << count)
             .map(|kept| {
                 let mut names = self.landed.clone();
-                for (change, _) in self.pending.iter().zip(kept).filter(|(_, kept)| *kept) {
-                    renamed(&mut names, change);
+                for (bit, change) in self.pending.iter().enumerate() {
+                    if kept >> bit & 1 == 1 {
+                        renamed(&mut names, change);
+                    }
                 }
                 names
             })
             .collect()
     }
 
-    fn folders(&self, cut: PowerCut) -> Vec<Folder> {
+    fn folders(&self) -> Vec<Folder> {
         let mut found = Vec::new();
-        for names in self.landings(cut) {
+        for names in self.landings() {
             let mut folders = vec![(Folder::new(), BTreeMap::new())];
             for (name, file) in &names {
                 folders = folders
@@ -213,11 +231,17 @@ impl Disk {
     }
 }
 
+pub(crate) struct CrashFolder {
+    pub(crate) when: String,
+    pub(crate) finished: bool,
+    pub(crate) files: Folder,
+}
+
 pub(crate) fn crash_folders(
     start: &Folder,
     trace: &[(Step, Folder)],
     cut: PowerCut,
-) -> Vec<(String, Folder)> {
+) -> Vec<CrashFolder> {
     let names: Names = start.keys().cloned().zip(0..).collect();
     let mut disk = Disk {
         files: start
@@ -234,6 +258,10 @@ pub(crate) fn crash_folders(
     let mut known = HashSet::new();
     let mut found = Vec::new();
     for (index, (step, seen)) in trace.iter().enumerate() {
+        let finished = index + 1 == trace.len();
+        if finished {
+            known.clear();
+        }
         if let Step::Published(from, to) = step {
             let mut change = vec![(to.clone(), Some(disk.shown[from]))];
             if !seen.contains_key(from) {
@@ -243,19 +271,27 @@ pub(crate) fn crash_folders(
         }
         disk.notice(seen);
         let mut add = |disk: &Disk, when: &str| {
-            for folder in disk.folders(cut) {
+            for folder in disk.folders() {
                 if known.insert(folder.clone()) {
-                    found.push((format!("{when} step {index} {step:?}"), folder));
+                    found.push(CrashFolder {
+                        when: format!("{when} step {index} {step:?}"),
+                        finished,
+                        files: folder,
+                    });
                 }
             }
         };
         add(&disk, "at");
         match step {
             Step::FileSynced(name) => {
-                let file = &mut disk.files[disk.shown[name]];
+                let named = disk.shown[name];
+                let file = &mut disk.files[named];
                 file.synced = Some(file.now.clone());
+                if cut == PowerCut::LosesAnyNameOfAnUnsyncedFile {
+                    disk.land_names_of(named);
+                }
             }
-            Step::FolderSynced if cut == PowerCut::LosesAnyUnsyncedChange => {
+            Step::FolderSynced if cut == PowerCut::LosesAnyChangeBeforeAFolderSync => {
                 disk.landed = disk.shown.clone();
                 disk.pending.clear();
             }

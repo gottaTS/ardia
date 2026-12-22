@@ -30,6 +30,11 @@ mod directory_sync;
 #[path = "sync_folder.rs"]
 mod directory_sync;
 
+#[cfg(any(windows, test))]
+mod settle_file;
+#[cfg(any(not(windows), test))]
+mod settle_folder;
+
 use platform::private_new_file;
 use rename::rename_no_replace;
 use serde_json::Value;
@@ -37,6 +42,11 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+
+#[cfg(windows)]
+use settle_file as platform_settle;
+#[cfg(not(windows))]
+use settle_folder as platform_settle;
 
 pub const PRIVATE_FILE_MODE: u32 = 0o600;
 pub const PRIVATE_FOLDER_MODE: u32 = 0o700;
@@ -229,6 +239,14 @@ fn sync_dir(root: &Path) -> io::Result<()> {
     directory_sync::sync_dir(root)
 }
 
+fn settle(file: &File, to: &Path, root: &Path) -> io::Result<()> {
+    #[cfg(test)]
+    if let Some(settled) = test_support::settle(file, to, root) {
+        return settled;
+    }
+    platform_settle::settle(file, to, root)
+}
+
 fn publish(
     from: &Path,
     to: &Path,
@@ -325,7 +343,6 @@ impl DataDir {
             .write_all(bytes)
             .and_then(|()| sync_file(&file, &temp))
             .map_err(PersistError::from);
-        drop(file);
         #[cfg(any(test, feature = "test-hooks"))]
         pause_here(&PAUSE_BEFORE_RENAME, &self.root);
         let written = staged.and_then(|()| {
@@ -333,8 +350,7 @@ impl DataDir {
                 #[cfg(any(test, feature = "test-hooks"))]
                 pause_here(&PAUSE_AFTER_ADMISSION, &self.root);
                 publish(&temp, &target, |from, to| fs::rename(from, to))?;
-                sync_dir(&self.root)?;
-                Ok(())
+                settle(&file, &target, &self.root)
             })
         });
         if written.is_err() {
@@ -345,6 +361,7 @@ impl DataDir {
 
     fn publish_staged_new_with<L, R>(
         &self,
+        file: &File,
         temp: &Path,
         target: &Path,
         link: &L,
@@ -356,7 +373,7 @@ impl DataDir {
     {
         self.fence.commit(|| match publish(temp, target, link) {
             Ok(()) => {
-                if let Err(e) = sync_dir(&self.root) {
+                if let Err(e) = settle(file, target, &self.root) {
                     let _ = fs::remove_file(target);
                     return Err(e);
                 }
@@ -365,7 +382,7 @@ impl DataDir {
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Ok(false),
             Err(_) => match publish(temp, target, rename_excl) {
                 Ok(()) => {
-                    if let Err(e) = sync_dir(&self.root) {
+                    if let Err(e) = settle(file, target, &self.root) {
                         let _ = fs::remove_file(target);
                         return Err(e);
                     }
@@ -402,12 +419,11 @@ impl DataDir {
             .write_all(bytes)
             .and_then(|()| sync_file(&file, &temp))
             .map_err(PersistError::from);
-        drop(file);
         if let Err(e) = staged {
             let _ = fs::remove_file(&temp);
             return Err(e);
         }
-        let created = self.publish_staged_new_with(&temp, &target, link, rename_excl);
+        let created = self.publish_staged_new_with(&file, &temp, &target, link, rename_excl);
         let _ = fs::remove_file(&temp);
         match created {
             Err(PersistError::Io(ref e))
@@ -425,8 +441,7 @@ impl DataDir {
                     let write = (|| {
                         file.write_all(bytes)?;
                         sync_file(&file, &target)?;
-                        drop(file);
-                        sync_dir(&self.root)
+                        settle(&file, &target, &self.root)
                     })();
                     if let Err(e) = write {
                         let _ = fs::remove_file(&target);
@@ -464,7 +479,6 @@ impl DataDir {
         let staged = io::copy(&mut source, &mut copy)
             .and_then(|_| sync_file(&copy, &temp))
             .map_err(PersistError::from);
-        drop(copy);
         if let Err(e) = staged {
             let _ = fs::remove_file(&temp);
             return Err(e);
@@ -474,40 +488,44 @@ impl DataDir {
                 let aside =
                     aside_name(name, now, ASIDE_COUNTER.fetch_add(1, Ordering::Relaxed) + 1);
                 let target = self.path(&aside)?;
-                let created =
-                    match self.publish_staged_new_with(&temp, &target, &link, &rename_excl) {
-                        Err(PersistError::Io(ref e))
-                            if matches!(
-                                e.kind(),
-                                io::ErrorKind::Unsupported | io::ErrorKind::InvalidInput
-                            ) =>
-                        {
-                            self.fence.commit(|| {
-                                #[cfg(test)]
-                                test_support::refuse_from(test_support::Refused::KeepingAside)?;
-                                let mut copy = match private_new_file().open(&target) {
-                                    Ok(file) => file,
-                                    Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
-                                        return Ok(false);
-                                    }
-                                    Err(e) => return Err(e),
-                                };
-                                let write = (|| {
-                                    let mut staged = fs::File::open(&temp)?;
-                                    io::copy(&mut staged, &mut copy)?;
-                                    sync_file(&copy, &target)?;
-                                    drop(copy);
-                                    sync_dir(&self.root)
-                                })();
-                                if let Err(e) = write {
-                                    let _ = fs::remove_file(&target);
-                                    return Err(e);
+                let created = match self.publish_staged_new_with(
+                    &copy,
+                    &temp,
+                    &target,
+                    &link,
+                    &rename_excl,
+                ) {
+                    Err(PersistError::Io(ref e))
+                        if matches!(
+                            e.kind(),
+                            io::ErrorKind::Unsupported | io::ErrorKind::InvalidInput
+                        ) =>
+                    {
+                        self.fence.commit(|| {
+                            #[cfg(test)]
+                            test_support::refuse_from(test_support::Refused::KeepingAside)?;
+                            let mut copy = match private_new_file().open(&target) {
+                                Ok(file) => file,
+                                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                                    return Ok(false);
                                 }
-                                Ok(true)
-                            })?
-                        }
-                        other => other?,
-                    };
+                                Err(e) => return Err(e),
+                            };
+                            let write = (|| {
+                                let mut staged = fs::File::open(&temp)?;
+                                io::copy(&mut staged, &mut copy)?;
+                                sync_file(&copy, &target)?;
+                                settle(&copy, &target, &self.root)
+                            })();
+                            if let Err(e) = write {
+                                let _ = fs::remove_file(&target);
+                                return Err(e);
+                            }
+                            Ok(true)
+                        })?
+                    }
+                    other => other?,
+                };
                 if created {
                     return Ok(Some(aside));
                 }
