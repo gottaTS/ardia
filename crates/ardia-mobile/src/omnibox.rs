@@ -182,8 +182,18 @@ impl Default for Pending {
     }
 }
 
+struct RankedTab {
+    id: TabId,
+    url: String,
+    title: String,
+    favicon: Option<String>,
+}
+
+type RankedTabs = Arc<[RankedTab]>;
+
 pub(crate) struct OmniboxState {
-    config: RwLock<Config>,
+    config: RwLock<Arc<Config>>,
+    ranked_tabs: Mutex<Option<(u64, RankedTabs)>>,
     bangs: RwLock<Option<Arc<Bangs>>>,
     index: RwLock<Option<IncrementalIndex>>,
     build_lock: Mutex<()>,
@@ -192,6 +202,8 @@ pub(crate) struct OmniboxState {
     closed: AtomicBool,
     core: OnceLock<Weak<Inner>>,
     suggest_pacer: Mutex<SuggestPacer>,
+    #[cfg(test)]
+    during_ranking: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl OmniboxState {
@@ -199,13 +211,14 @@ impl OmniboxState {
         let engines = all_engines(&[], &[], "");
         let engine = engine_by_id(&engines, "google");
         Self {
-            config: RwLock::new(Config {
+            config: RwLock::new(Arc::new(Config {
                 engines,
                 engine,
                 custom: Vec::new(),
                 website_first: true,
                 switch_to_open_tab: true,
-            }),
+            })),
+            ranked_tabs: Mutex::new(None),
             bangs: RwLock::new(None),
             index: RwLock::new(None),
             build_lock: Mutex::new(()),
@@ -214,11 +227,17 @@ impl OmniboxState {
             closed: AtomicBool::new(false),
             core: OnceLock::new(),
             suggest_pacer: Mutex::default(),
+            #[cfg(test)]
+            during_ranking: Mutex::new(None),
         }
     }
 
+    fn config(&self) -> Arc<Config> {
+        Arc::clone(&self.config.read())
+    }
+
     pub(crate) fn engines(&self) -> (Vec<SearchEngine>, SearchEngine) {
-        let config = self.config.read();
+        let config = self.config();
         (config.engines.clone(), config.engine.clone())
     }
 
@@ -252,6 +271,7 @@ impl OmniboxState {
 
     pub(crate) fn release(&self) {
         *self.pending.lock() = Pending::Rebuild;
+        *self.ranked_tabs.lock() = None;
         if let Some(mut slot) = self.index.try_write() {
             *slot = None;
         }
@@ -262,6 +282,19 @@ impl OmniboxState {
         let build = self.build_lock.lock();
         drop(self.index.write());
         build
+    }
+
+    #[cfg(test)]
+    pub(crate) fn pause_next_ranking(&self, pause: impl FnOnce() + Send + 'static) {
+        *self.during_ranking.lock() = Some(Box::new(pause));
+    }
+
+    #[cfg(test)]
+    fn reach_ranking(&self) {
+        let pause = self.during_ranking.lock().take();
+        if let Some(pause) = pause {
+            pause();
+        }
     }
 
     #[cfg(test)]
@@ -302,8 +335,7 @@ impl OmniboxState {
         if let Some(bangs) = self.bangs.read().as_ref() {
             return Arc::clone(bangs);
         }
-        let custom = self.config.read().custom.clone();
-        let built = Arc::new(Bangs::bundled().with_custom(&custom));
+        let built = Arc::new(Bangs::bundled().with_custom(&self.config().custom));
         *self.bangs.write() = Some(Arc::clone(&built));
         built
     }
@@ -451,13 +483,13 @@ impl Omnibox {
             return Err(CoreError::invalid("engine", InvalidReason::NotAllowed));
         }
         let engine = engine_by_id(&engines, &config.engine_id);
-        *self.inner.omnibox.config.write() = Config {
+        *self.inner.omnibox.config.write() = Arc::new(Config {
             engines,
             engine,
             custom,
             website_first: config.website_first,
             switch_to_open_tab: config.switch_to_open_tab,
-        };
+        });
         *self.inner.omnibox.bangs.write() = None;
         Ok(())
     }
@@ -466,8 +498,7 @@ impl Omnibox {
     pub fn engines(&self) -> Vec<EngineInfo> {
         self.inner
             .omnibox
-            .config
-            .read()
+            .config()
             .engines
             .iter()
             .map(engine_info)
@@ -476,7 +507,7 @@ impl Omnibox {
 
     #[must_use]
     pub fn current_engine(&self) -> EngineInfo {
-        engine_info(&self.inner.omnibox.config.read().engine)
+        engine_info(&self.inner.omnibox.config().engine)
     }
 
     #[must_use]
@@ -489,14 +520,14 @@ impl Omnibox {
 
     #[must_use]
     pub fn resolve(&self, text: String) -> String {
-        let template = self.inner.omnibox.config.read().engine.url.clone();
-        resolve_input(&clamp_text(&text, LONGEST_QUERY), &template)
+        let config = self.inner.omnibox.config();
+        resolve_input(&clamp_text(&text, LONGEST_QUERY), &config.engine.url)
     }
 
     #[must_use]
     pub fn remote_request(&self, query: String) -> Option<String> {
         let omnibox = &self.inner.omnibox;
-        let request = omnibox.config.read().engine.suggest_request(&query)?;
+        let request = omnibox.config().engine.suggest_request(&query)?;
         let resting = omnibox
             .suggest_pacer
             .lock()
@@ -523,8 +554,8 @@ impl Omnibox {
             .map_err(|_| CoreError::invalid("bangs", InvalidReason::Malformed))?;
         let (etag, bangs) = Bangs::from_document(text)
             .ok_or_else(|| CoreError::invalid("bangs", InvalidReason::Malformed))?;
-        let custom = self.inner.omnibox.config.read().custom.clone();
-        *self.inner.omnibox.bangs.write() = Some(Arc::new(bangs.with_custom(&custom)));
+        let bangs = bangs.with_custom(&self.inner.omnibox.config().custom);
+        *self.inner.omnibox.bangs.write() = Some(Arc::new(bangs));
         Ok(etag)
     }
 
@@ -564,6 +595,32 @@ impl Omnibox {
     }
 }
 
+fn ranked_tabs(inner: &Inner) -> RankedTabs {
+    inner.store.with_tabs(|data| {
+        let revision = inner.store.revision();
+        let shareable = data.privates.is_empty();
+        if shareable
+            && let Some((known, tabs)) = inner.omnibox.ranked_tabs.lock().as_ref()
+            && *known == revision
+        {
+            return Arc::clone(tabs);
+        }
+        let tabs: RankedTabs = data
+            .open
+            .iter()
+            .chain(data.privates.iter())
+            .map(|tab| RankedTab {
+                id: TabId::new(&tab.id),
+                url: tab.url.clone(),
+                title: tab.title.clone(),
+                favicon: tab.favicon_url.clone(),
+            })
+            .collect();
+        *inner.omnibox.ranked_tabs.lock() = shareable.then(|| (revision, Arc::clone(&tabs)));
+        tabs
+    })
+}
+
 fn suggest_with_index(
     inner: &Inner,
     query: &str,
@@ -572,7 +629,8 @@ fn suggest_with_index(
 ) -> SuggestResult {
     let query = clamp_text(query, LONGEST_QUERY);
     let bangs = inner.omnibox.bangs();
-    let config = inner.omnibox.config.read();
+    let config = inner.omnibox.config();
+    let open_tabs = ranked_tabs(inner);
     let current_tab = options.current_tab_id.as_deref().map(TabId::new);
     let remote_sites: Vec<(String, String)> = options
         .remote
@@ -596,28 +654,19 @@ fn suggest_with_index(
     inner_options.remote = remote;
     inner_options.remote_sites = &remote_sites;
     inner_options.bangs = Some(&bangs);
-    let result = inner.store.with_tabs(|data| {
-        let ids: Vec<TabId> = data
-            .open
-            .iter()
-            .chain(data.privates.iter())
-            .map(|tab| TabId::new(&tab.id))
-            .collect();
-        let tabs: Vec<OpenTabRow<'_>> = data
-            .open
-            .iter()
-            .chain(data.privates.iter())
-            .zip(ids.iter())
-            .map(|(tab, id)| OpenTabRow {
-                id,
-                url: &tab.url,
-                title: &tab.title,
-                custom_title: None,
-                favicon: tab.favicon_url.as_deref(),
-            })
-            .collect();
-        build_suggestions(&query, &index.ranking, &tabs, &inner_options)
-    });
+    let tabs: Vec<OpenTabRow<'_>> = open_tabs
+        .iter()
+        .map(|tab| OpenTabRow {
+            id: &tab.id,
+            url: &tab.url,
+            title: &tab.title,
+            custom_title: None,
+            favicon: tab.favicon.as_deref(),
+        })
+        .collect();
+    #[cfg(test)]
+    inner.omnibox.reach_ranking();
+    let result = build_suggestions(&query, &index.ranking, &tabs, &inner_options);
     SuggestResult {
         items: result.items.into_iter().filter_map(suggestion).collect(),
         completion: result.completion,
