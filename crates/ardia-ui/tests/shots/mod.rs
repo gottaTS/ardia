@@ -47,9 +47,8 @@ use ardia_ui::{OpenWindowTarget, UiHost, bind_global_keybindings, open_browser_w
 
 fn headless() -> HeadlessAppContext {
     ardia_ui::sidebar::motion_clock::step_by_hand();
-    let platform = gpui_platform::current_platform(true);
     let mut cx = HeadlessAppContext::with_platform(
-        platform.text_system(),
+        gpui_platform::current_headless_text_system().expect("a text system"),
         Arc::new(()),
         gpui_platform::current_headless_renderer,
     );
