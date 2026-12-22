@@ -185,11 +185,13 @@ fn persist_and_stop_by(
     } else {
         Settled::RUNNING
     };
+    let state_files = crate::coordinator::quit::saving::state_files_by(deadline);
     let fenced = coordinator.store().close_files_by(deadline);
     let required = services
         .and(history)
         .and(app_icon)
         .and(stored)
+        .and(Settled::of(true, state_files))
         .and(Settled::of(fenced, true));
     if !required.finished {
         log::warn!(
@@ -197,7 +199,7 @@ fn persist_and_stop_by(
         );
     } else if !required.succeeded {
         log::warn!(
-            "a profile write finished but failed (sync and shared folders {services:?}, WebKit history {history:?}, app icon {app_icon:?}, session {stored:?})"
+            "a profile write finished but failed (sync and shared folders {services:?}, WebKit history {history:?}, app icon {app_icon:?}, session {stored:?}, state files {state_files})"
         );
         ardia_telemetry::counts::add(budget.failed_counter, 1);
     }

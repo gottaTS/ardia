@@ -256,7 +256,8 @@ fn let_go(hosted: Hosted) -> bool {
         coordinator.detach_app_windows()
     });
     step("shut the coordinator down", &mut || {
-        coordinator.begin_shutdown();
+        coordinator.hold_for_quit();
+        coordinator.stop_extras();
     });
     let mut app = app;
     step("closed its windows", &mut || {

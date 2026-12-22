@@ -115,3 +115,25 @@ fn both_drains_fit_inside_chromiums_own_shutdown_watchdogs() {
         QUIT_DRAIN.finished_counter
     );
 }
+
+#[test]
+fn a_state_file_refused_before_the_quit_is_on_disk_after_the_drain() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _) = BrowserStore::open(DataDir::new(dir.path()), LoadOptions::default()).unwrap();
+    let engine: Arc<dyn BrowserEngine> = Arc::new(MockBrowserEngine::started());
+    let app = AppCoordinator::new(Arc::new(store), engine, CoordinatorConfig::default());
+    let owed = dir.path().join("owed.json");
+    let refused = ardia_fs::durable::refuse_writes_to(&owed);
+    ardia_fs::durable::save_later(
+        owed.clone(),
+        b"{}".to_vec(),
+        ardia_fs::durable::Options::PLAIN,
+    );
+    assert!(!ardia_fs::durable::flush_path(
+        &owed,
+        Duration::from_millis(100)
+    ));
+    drop(refused);
+    assert!(ardia_app::boot::drain_profile_writers(&app));
+    assert_eq!(std::fs::read(&owed).unwrap(), b"{}");
+}
