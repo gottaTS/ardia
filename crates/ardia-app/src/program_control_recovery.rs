@@ -69,6 +69,12 @@ fn launch(data: &Path, telemetry: bool) -> Launch {
     };
     run.pump();
     run.app.start_plugins(&run.data, true, None);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while run.app.plugins_v3().is_none() {
+        assert!(std::time::Instant::now() < deadline, "the plugins never arrived");
+        run.pump();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
     run.pump();
     run
 }

@@ -13,6 +13,7 @@ use super::discovery::{self, Source};
 use super::env::V3Env;
 use super::grants::{self, GrantBook};
 use super::host::{self, CtxParts, PluginCtx, ThemeInfo};
+use super::launch_gap::{LaunchGap, Observe};
 use super::manifest::ManifestV3;
 use super::pillars::{self, Pillars};
 use super::ui::{UiOp, UiSink};
@@ -307,16 +308,29 @@ impl Manager {
     }
 
     pub(crate) fn start_journal_watch(self: &Arc<Self>) {
+        self.watch_journal(None);
+    }
+
+    pub(crate) fn start_journal_watch_from(self: &Arc<Self>, gap: LaunchGap) {
+        self.watch_journal(Some(gap));
+    }
+
+    fn watch_journal(self: &Arc<Self>, gap: Option<LaunchGap>) {
         if self.closing() || self.journal_watch.lock().is_some() {
             return;
         }
-        if let Some(state) = self.env.state() {
-            self.journal.prime(&state);
+        match &gap {
+            Some(gap) => self.journal.prime(gap.opened_at()),
+            None => {
+                if let Some(state) = self.env.state() {
+                    self.journal.prime(&state);
+                }
+            }
         }
         let journal = Arc::clone(&self.journal);
         let data_dir = self.config.data_dir.clone();
         let weak = Arc::downgrade(self);
-        let guard = self.env.watch_updates(Box::new(move |update| {
+        let observe: Observe = Arc::new(move |update| {
             let deleted_profiles =
                 journal.observe_update(&update.state, &update.history_deleted_profiles);
             for profile in deleted_profiles {
@@ -325,7 +339,13 @@ impl Manager {
                 }
                 journal.enqueue_wipe_profile(data_dir.clone(), profile);
             }
-        }));
+        });
+        let guard = match gap {
+            Some(gap) => Some(gap.hand_over(&observe)),
+            None => self
+                .env
+                .watch_updates(Box::new(move |update| observe(update))),
+        };
         let mut slot = self.journal_watch.lock();
         if self.closing() || slot.is_some() {
             return;
