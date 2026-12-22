@@ -50,6 +50,10 @@ impl<T, const CAP: usize> Ring<T, CAP> {
         self.0.back_mut()
     }
 
+    pub fn remove(&mut self, index: usize) -> Option<T> {
+        self.0.remove(index)
+    }
+
     pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut T> {
         self.0.iter_mut()
     }

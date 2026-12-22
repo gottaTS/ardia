@@ -561,6 +561,7 @@ mod tests {
             tabs: vec![ClosedWindowTab {
                 snapshot: tab_snap(private_profile.as_str(), "https://secret-win.example"),
                 tab_id: None,
+                closed_tab_id: None,
                 active: false,
             }],
             groups: Vec::new(),
@@ -568,6 +569,7 @@ mod tests {
             closed_at: 3,
             last_window: false,
             active_pin: None,
+            ids: Default::default(),
             extra: Default::default(),
         });
         closed.groups.push(ClosedGroup {

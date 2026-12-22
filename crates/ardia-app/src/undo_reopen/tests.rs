@@ -4,6 +4,9 @@ use ardia_state::ids::IdGen;
 use ardia_state::persistence::session::{LoadOptions, SessionData};
 use ardia_state::settings::SettingsPatch;
 
+mod reopened;
+mod sequences;
+
 fn act(state: &mut BrowserState, ids: &IdGen, action: Action) {
     state.apply(action, 2, ids).expect("action");
 }
@@ -166,7 +169,7 @@ fn two_reopened() -> (BrowserState, IdGen, KeyHistory) {
     }
     let mut history = KeyHistory::default();
     for _ in 0..2 {
-        history.reopened(&[], reopen(&mut state, &ids));
+        history.redo.push(Redoable::Close(reopen(&mut state, &ids)));
     }
     (state, ids, history)
 }
@@ -224,7 +227,7 @@ fn a_reopened_pin_can_be_closed_again_before_its_page_loads() {
     );
     act(&mut state, &ids, close(&tab));
     let mut history = KeyHistory::default();
-    history.reopened(&[], reopen(&mut state, &ids));
+    history.redo.push(Redoable::Close(reopen(&mut state, &ids)));
     assert!(history.next_redo(&state).is_some());
 }
 
@@ -307,30 +310,30 @@ fn sidebar_moves_go_back_and_forth_around_a_closed_tab() {
             2,
             &ids,
         )
-        .expect("reopen")
-        .reopened;
-    let Some(Reopened::Tab(returned)) = back else {
+        .expect("reopen");
+    let Some(Reopened::Tab(returned)) = back.reopened else {
         panic!("reopened {back:?}");
     };
-    history.reopened(
-        &[(second.clone(), returned.clone())],
-        Reopened::Tab(returned.clone()),
-    );
+    assert_eq!(back.replaced.tabs, [(second, returned.clone())]);
+    history.follow(&back.replaced);
+    history
+        .redo
+        .push(Redoable::Close(Reopened::Tab(returned.clone())));
     for expected in shapes.iter().rev() {
         let step = history.next_move_back(&state).expect("a move to undo");
-        act(&mut state, &ids, step);
-        history.moved_back();
+        act(&mut state, &ids, step.clone());
+        history.moved_back(&step);
         let mut expected = expected.clone();
-        expected.rename_tab(&second, &returned);
+        expected.follow(&back.replaced);
         assert_eq!(expected.current(&state), Some(expected.clone()));
     }
     for _ in 0..2 {
         let step = history.next_redo(&state).expect("a move to redo");
-        act(&mut state, &ids, step);
-        history.moved_again(&state);
+        act(&mut state, &ids, step.clone());
+        history.moved_again(&state, &step);
     }
     let mut end = end;
-    end.rename_tab(&second, &returned);
+    end.follow(&back.replaced);
     assert_eq!(end.current(&state), Some(end.clone()));
     assert!(matches!(
         history.next_redo(&state),

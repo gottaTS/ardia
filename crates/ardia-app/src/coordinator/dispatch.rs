@@ -233,6 +233,7 @@ impl AppCoordinator {
     }
 
     fn follow_through(&self, intent: Intent, outcome: &Outcome) {
+        self.key_history.lock().follow(&outcome.replaced);
         for tab in &outcome.replacement_tabs {
             self.open_new_tab_home_in(tab);
         }

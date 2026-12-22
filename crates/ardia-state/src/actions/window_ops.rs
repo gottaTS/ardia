@@ -319,6 +319,7 @@ impl Tx<'_> {
                     snapshot: t.snapshot(),
                     active: active.contains(&t.id),
                     tab_id: Some(t.history_key()),
+                    closed_tab_id: Some(t.id.clone()),
                 })
                 .collect(),
             extra: TabGroup::closed_chromium_ids(&self.s.groups, groups.iter().map(|g| &g.id)),
@@ -327,6 +328,7 @@ impl Tx<'_> {
             closed_at: self.now,
             last_window: keeps,
             active_pin,
+            ids: crate::replaced_ids::ClosedWindowIds::of(self.s, w),
         })
     }
 

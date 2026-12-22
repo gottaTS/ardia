@@ -1,6 +1,9 @@
+use std::collections::HashMap;
+
 use crate::actions::Action;
 use crate::groups::TabGroup;
 use crate::model::TabPin;
+use crate::replaced_ids::ReplacedIds;
 use crate::state::BrowserState;
 use crate::{ProfileId, TabId, WindowId};
 
@@ -58,19 +61,20 @@ impl Arrangement {
                 pinned_url: tab.pinned_url.clone(),
             })
             .collect();
-        let mut groups: Vec<TabGroup> = state
+        let groups: Vec<TabGroup> = state
             .groups
             .values()
             .filter(|g| g.window_id == *window && g.profile_id == *profile)
             .map(|g| (**g).clone())
             .collect();
-        groups.sort_by(|a, b| a.id.as_str().cmp(b.id.as_str()));
-        Some(Arrangement {
+        let mut arrangement = Arrangement {
             window: window.clone(),
             profile: profile.clone(),
             tabs,
             groups,
-        })
+        };
+        arrangement.sort_groups();
+        Some(arrangement)
     }
 
     pub fn current(&self, state: &BrowserState) -> Option<Arrangement> {
@@ -124,15 +128,55 @@ impl Arrangement {
                 .all(|tab| other.tabs.iter().any(|t| t.id == tab.id))
     }
 
-    pub fn rename_tab(&mut self, from: &TabId, to: &TabId) {
-        let swap = |id: &mut TabId| {
-            if id == from {
-                *id = to.clone();
+    pub fn is_current(&self, state: &BrowserState) -> bool {
+        self.current(state).as_ref() == Some(self)
+    }
+
+    pub fn pinned(&self) -> Arrangement {
+        let mut pinned = self.clone();
+        pinned.groups.retain(|g| g.pinned);
+        let folders = &pinned.groups;
+        pinned
+            .tabs
+            .retain(|t| t.pin.is_some() || folders.iter().any(|g| g.tab_ids.contains(&t.id)));
+        pinned
+    }
+
+    pub fn follow(&mut self, replaced: &ReplacedIds) {
+        if let Some((_, new)) = replaced.window.as_ref().filter(|w| w.0 == self.window) {
+            self.window = new.clone();
+            self.groups
+                .iter_mut()
+                .for_each(|g| g.window_id = new.clone());
+        }
+        let tabs: HashMap<_, _> = replaced.tabs.iter().map(|(old, new)| (old, new)).collect();
+        let follow_tab = |id: &mut TabId| {
+            if let Some(new) = tabs.get(id) {
+                *id = (*new).clone();
             }
         };
-        self.tabs.iter_mut().for_each(|tab| swap(&mut tab.id));
-        self.groups
-            .iter_mut()
-            .for_each(|g| g.tab_ids.iter_mut().for_each(swap));
+        self.tabs.iter_mut().for_each(|tab| follow_tab(&mut tab.id));
+        for group in &mut self.groups {
+            group
+                .tab_ids
+                .iter_mut()
+                .chain(group.shown_tab_ids.iter_mut().flatten())
+                .chain(&mut group.pinned_opener_id)
+                .for_each(follow_tab);
+            for (old, new) in &replaced.folders {
+                if group.id == *old {
+                    group.id = new.clone();
+                    group.pin_key.get_or_insert_with(|| old.to_string());
+                }
+                if group.parent_id.as_ref() == Some(old) {
+                    group.parent_id = Some(new.clone());
+                }
+            }
+        }
+        self.sort_groups();
+    }
+
+    fn sort_groups(&mut self) {
+        self.groups.sort_by(|a, b| a.id.as_str().cmp(b.id.as_str()));
     }
 }

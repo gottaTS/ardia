@@ -111,7 +111,7 @@ pub struct Outcome {
     pub removed_downloads: Vec<Download>,
     pub counts: Vec<(&'static str, u64)>,
     pub reopened: Option<Reopened>,
-    pub reopened_tabs: Vec<(TabId, TabId)>,
+    pub replaced: crate::replaced_ids::ReplacedIds,
     pub layout: Option<crate::saved_layout::RestoredLayout>,
 }
 

@@ -176,6 +176,8 @@ pub struct ClosedWindowTab {
         deserialize_with = "json::lenient"
     )]
     pub tab_id: Option<TabId>,
+    #[serde(skip)]
+    pub closed_tab_id: Option<TabId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -285,6 +287,8 @@ pub struct ClosedWindow {
         deserialize_with = "json::lenient"
     )]
     pub active_pin: Option<String>,
+    #[serde(skip)]
+    pub ids: crate::replaced_ids::ClosedWindowIds,
     #[serde(flatten)]
     pub extra: Fields,
 }
@@ -612,12 +616,7 @@ impl ClosedLists {
     }
 
     pub fn remove(&mut self, id: &str) -> bool {
-        let before = self.tabs.len()
-            + self.windows.len()
-            + self.groups.len()
-            + self.deleted_groups.len()
-            + self.cleaned_tabs.len()
-            + self.private_cleaned_len();
+        let before = self.count();
         self.tabs.retain(|c| c.id != id);
         self.windows.retain(|c| c.id != id);
         self.groups.retain(|c| c.id != id);
@@ -626,17 +625,16 @@ impl ClosedLists {
         for list in self.private_cleaned.values_mut() {
             list.retain(|c| c.id != id);
         }
-        before
-            != self.tabs.len()
-                + self.windows.len()
-                + self.groups.len()
-                + self.deleted_groups.len()
-                + self.cleaned_tabs.len()
-                + self.private_cleaned_len()
+        before != self.count()
     }
 
-    fn private_cleaned_len(&self) -> usize {
-        self.private_cleaned.values().map(Vec::len).sum()
+    fn count(&self) -> usize {
+        self.tabs.len()
+            + self.windows.len()
+            + self.groups.len()
+            + self.deleted_groups.len()
+            + self.cleaned_tabs.len()
+            + self.private_cleaned.values().map(Vec::len).sum::<usize>()
     }
 
     pub fn forget_launch_hints(&mut self) {

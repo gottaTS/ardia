@@ -48,6 +48,7 @@ pub mod plist;
 pub mod plugin_pages;
 pub mod profile_circles;
 pub mod profiles;
+pub mod replaced_ids;
 pub mod saved_layout;
 pub mod settings;
 pub mod settled;

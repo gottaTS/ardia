@@ -594,7 +594,7 @@ impl Tx<'_> {
         if made.is_empty() {
             return Err(ActionError::Invalid("the group had no tabs"));
         }
-        self.out.reopened_tabs.extend(
+        self.out.replaced.tabs.extend(
             entry
                 .closed_tab_ids
                 .iter()

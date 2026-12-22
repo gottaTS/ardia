@@ -1,6 +1,7 @@
 use ardia_browsing_core::tab_lifecycle::{LifecyclePolicy, after_reopen};
 
 use super::*;
+use crate::replaced_ids::ReplacedIds;
 
 pub const CLEAR_SELECTED_TAB_CLOSES: &str = "clear_selected_tab_closes";
 
@@ -321,7 +322,21 @@ impl Tx<'_> {
         to
     }
 
-    pub(super) fn restore_tab(
+    fn reopen_tab(
+        &mut self,
+        entry: &ClosedTab,
+        requested: Option<&WindowId>,
+    ) -> Result<TabId, ActionError> {
+        let tab = self.restore_tab(entry, requested)?;
+        let old = entry.tab_id.clone();
+        self.out
+            .replaced
+            .tabs
+            .extend(old.map(|old| (old, tab.clone())));
+        Ok(tab)
+    }
+
+    fn restore_tab(
         &mut self,
         entry: &ClosedTab,
         requested: Option<&WindowId>,
@@ -632,6 +647,7 @@ impl Tx<'_> {
             made.push(tab.id.clone());
             tabs.insert(tab.id.clone(), Arc::new(tab));
         }
+        self.out.replaced = ReplacedIds::of_window(entry, &made, &mut w, self.closed_mut());
         for t in &made {
             self.note_tab(t, Topics::TABS, false);
         }
@@ -759,7 +775,7 @@ impl Tx<'_> {
                 .get(owner)
                 .and_then(|list| list.iter().find(|c| c.id == *id))
             {
-                self.restore_tab(entry, Some(owner))?;
+                self.reopen_tab(entry, Some(owner))?;
             }
         } else if let Some(entry) = closed
             .tabs
@@ -767,7 +783,7 @@ impl Tx<'_> {
             .chain(closed.cleaned_tabs.iter())
             .find(|c| c.id == *id)
         {
-            self.restore_tab(entry, requested)?;
+            self.reopen_tab(entry, requested)?;
         } else if let Some(entry) = closed.windows.iter().find(|c| c.id == *id) {
             self.restore_window(entry, WindowRestore::History)?;
         } else if let Some(entry) = closed
@@ -793,13 +809,7 @@ impl Tx<'_> {
             .ok_or(ActionError::Invalid("nothing was closed recently"))?;
         let closed = Arc::clone(&self.s.closed);
         let reopened = match closed.newest(|e| e.id() == &id) {
-            Some(ClosedEntry::Tab(entry)) => {
-                let tab = self.restore_tab(entry, window)?;
-                self.out
-                    .reopened_tabs
-                    .extend(entry.tab_id.clone().map(|old| (old, tab.clone())));
-                Reopened::Tab(tab)
-            }
+            Some(ClosedEntry::Tab(entry)) => Reopened::Tab(self.reopen_tab(entry, window)?),
             Some(ClosedEntry::Window(entry)) => {
                 Reopened::Window(self.restore_window(entry, WindowRestore::History)?)
             }

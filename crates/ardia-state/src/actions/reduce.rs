@@ -80,7 +80,9 @@ impl BrowserState {
         }
         let moved = std::mem::take(&mut tx.sidebar_moves);
         let restore = tx.window_restore;
-        Ok(next.settled_with(self, now, ids, Some(out), &moved, restore))
+        let (next, mut out) = next.settled_with(self, now, ids, Some(out), &moved, restore);
+        out.replaced.settle(self, &next);
+        Ok((next, out))
     }
 
     pub(crate) fn reduce_batch(
@@ -102,7 +104,10 @@ impl BrowserState {
             return Ok((next, out));
         }
         validate_batch_sidebars(&next, self)?;
-        Ok(next.settled_with(self, now, ids, Some(out), &sidebar_moves, window_restore))
+        let (next, mut out) =
+            next.settled_with(self, now, ids, Some(out), &sidebar_moves, window_restore);
+        out.replaced.settle(self, &next);
+        Ok((next, out))
     }
 }
 
