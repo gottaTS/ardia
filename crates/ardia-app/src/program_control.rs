@@ -1189,10 +1189,15 @@ mod tests {
         );
 
         let identity = host.plugin_removal_identity(CONTROL_PLUGIN).unwrap();
-        assert!(
-            host.remove_confirmed_plugin(CONTROL_PLUGIN, &identity)
-                .removed
-        );
+        let mut removing = host.remove_confirmed_plugin(CONTROL_PLUGIN, &identity);
+        let removal = loop {
+            pump(&app);
+            if let Some(removal) = removing.try_recv().unwrap() {
+                break removal;
+            }
+            std::thread::yield_now();
+        };
+        assert!(removal.removed);
         assert!(!app.is_control_plugin(CONTROL_PLUGIN));
         let request = app.control_install_request().unwrap();
         manager
