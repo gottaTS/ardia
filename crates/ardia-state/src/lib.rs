@@ -75,6 +75,8 @@ pub mod tile_letters;
 pub mod unread;
 pub mod window_fit;
 pub mod windows;
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod work;
 pub mod zoom;
 
 pub use actions::{

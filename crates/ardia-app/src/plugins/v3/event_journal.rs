@@ -1354,4 +1354,42 @@ mod tests {
                 .contains_key(tab.as_str())
         );
     }
+
+    #[test]
+    fn a_changed_title_makes_the_journal_look_at_the_same_tabs_at_any_count() {
+        let looked = [10, 200, 2_000].map(|count| {
+            let profile = ardia_state::ProfileId::new("p1");
+            let store = profile_store("journal-work", &profile);
+            let window = open_window(&store, WindowKind::Main, Some(profile));
+            let tabs: Vec<_> = (0..count)
+                .map(|at| {
+                    open_tab(
+                        &store,
+                        window.clone(),
+                        &format!("https://site.example/{at}"),
+                    )
+                })
+                .collect();
+            let journal = EventJournal::in_memory();
+            journal.prime(&store.snapshot());
+            store
+                .dispatch(ardia_state::Action::UpdatePage {
+                    tab: tabs[1].clone(),
+                    update: ardia_state::actions::PageUpdate {
+                        title: Some("Changed".into()),
+                        ..Default::default()
+                    },
+                })
+                .unwrap();
+            let state = store.snapshot();
+            ardia_state::work::counted(|| journal.observe(&state))
+                .1
+                .tabs
+        });
+        println!("WORK\tplugin journal\t10, 200 and 2,000 tabs\tlooked={looked:?}");
+        assert!(
+            looked[2] <= looked[0] + 64,
+            "the journal looked at {looked:?} tabs with 10, 200 and 2,000 open"
+        );
+    }
 }

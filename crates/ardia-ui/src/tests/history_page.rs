@@ -455,6 +455,69 @@ fn large_history_page_renders_selects_and_navigates_with_items_with_revision(
     assert!(browser.bounds(cx, "history-list").is_some());
 }
 
+fn many_pages(browser: &Browser, cx: &mut TestAppContext, count: usize) {
+    let now = ardia_state::store::now_ms();
+    let entries: Vec<ardia_state::history::HistoryEntry> = (0..count)
+        .map(|i| ardia_state::history::HistoryEntry {
+            url: format!("https://site{}.example/page/{i}", i % 50),
+            title: format!("{} Entry {i}", if i % 10 == 0 { "Rust" } else { "Docs" }),
+            favicon: None,
+            visits: 1,
+            last_visit: now - (i as i64 * 7_919 % count as i64) * 60_000,
+            visit_times: Vec::new(),
+        })
+        .collect();
+    browser.act(
+        cx,
+        Action::ReplaceHistory {
+            profile: profile(browser),
+            entries,
+        },
+    );
+}
+
+fn rows_read_by_one_frame(browser: &Browser, cx: &mut TestAppContext) -> u64 {
+    let (_, looked) = ardia_state::work::counted(|| {
+        cx.update_window(browser.handle.into(), |_, window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        })
+        .expect("the window is open")
+    });
+    looked.history
+}
+
+#[gpui::test]
+fn a_history_page_frame_reads_no_more_rows_with_100000_pages(cx: &mut TestAppContext) {
+    let browser = Browser::open(cx);
+    many_pages(&browser, cx, 100_000);
+    open_history(&browser, cx);
+    let same = rows_read_by_one_frame(&browser, cx);
+    browser.host.dispatch(Action::RecordVisit {
+        profile: profile(&browser),
+        url: "https://fresh.example/".into(),
+        title: "Fresh".into(),
+        favicon: None,
+    });
+    let (_, store_change) = ardia_state::work::counted(|| browser.redraw(cx));
+    browser.open_history_by_keyboard(cx);
+    browser.redraw(cx);
+    cx.dispatch_keystroke(
+        browser.handle.into(),
+        gpui::Keystroke::parse("r").expect("a key"),
+    );
+    let typed = rows_read_by_one_frame(&browser, cx);
+    println!(
+        "WORK\thistory page\trows=100000\tunchanged frame={same}\tafter a visit={}\ttyping frame={typed}",
+        store_change.history
+    );
+    assert_eq!(same, 0, "an unchanged page reads its rows again");
+    assert!(
+        typed <= 256,
+        "typing one letter read {typed} rows in the frame"
+    );
+}
+
 fn six_pages(browser: &Browser, cx: &mut TestAppContext) -> Vec<String> {
     let now = ardia_state::store::now_ms();
     let entries: Vec<ardia_state::history::HistoryEntry> = (0..6)

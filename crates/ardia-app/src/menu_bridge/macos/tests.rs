@@ -709,3 +709,28 @@ fn a_focused_page_never_takes_the_old_apps_reserved_shortcuts() {
         );
     }
 }
+
+#[test]
+fn work_to_build_the_bookmarks_menu_at_10_and_5000_bookmarks() {
+    for count in [10, 5_000] {
+        let store =
+            crate::test_fixtures::fresh_store(ardia_state::ids::IdGen::with_launch("menu-work"));
+        let profile = ardia_state::ProfileId::new(&store.snapshot().settings.default_profile_id);
+        let added = (0..count)
+            .map(|at| ardia_state::Action::AddBookmarkAt {
+                profile: profile.clone(),
+                parent: None,
+                index: None,
+                title: format!("Page {at}"),
+                url: format!("https://site.example/{at}"),
+            })
+            .collect();
+        store.dispatch_batch(added).unwrap();
+        let state = store.snapshot();
+        let (_, looked) = ardia_state::work::counted(|| native::menu_bookmarks(&state));
+        println!(
+            "WORK\tbookmarks menu\tbookmarks={count}\tlooked={}",
+            looked.bookmarks
+        );
+    }
+}

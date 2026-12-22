@@ -351,6 +351,8 @@ impl BookmarkTree {
     }
 
     pub fn get(&self, id: &str) -> Option<&BookmarkNode> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        crate::work::bookmark();
         self.nodes.get(id)
     }
 
@@ -369,7 +371,10 @@ impl BookmarkTree {
     }
 
     pub fn nodes(&self) -> impl Iterator<Item = &BookmarkNode> {
-        self.nodes.values()
+        let nodes = self.nodes.values();
+        #[cfg(any(test, feature = "test-hooks"))]
+        let nodes = nodes.inspect(|_| crate::work::bookmark());
+        nodes
     }
 
     pub fn len(&self) -> usize {

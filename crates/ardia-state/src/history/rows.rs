@@ -90,7 +90,10 @@ impl Rows {
     }
 
     pub fn values(&self) -> impl Iterator<Item = &HistoryEntry> {
-        self.blocks.iter().flat_map(|b| b.iter().flatten())
+        let rows = self.blocks.iter().flat_map(|b| b.iter().flatten());
+        #[cfg(any(test, feature = "test-hooks"))]
+        let rows = rows.inspect(|_| crate::work::history_row());
+        rows
     }
 
     pub fn changed_since<'a>(&'a self, old: &'a Rows) -> Option<HistoryDelta<'a>> {

@@ -463,6 +463,10 @@ impl<'a> Iterator for Values<'a> {
     type Item = &'a Arc<Tab>;
 
     fn next(&mut self) -> Option<&'a Arc<Tab>> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if self.len > 0 {
+            crate::work::tab();
+        }
         loop {
             if let Some(value) = self.front.next() {
                 self.len -= 1;
@@ -490,6 +494,10 @@ impl<'a> Iterator for Values<'a> {
 
 impl DoubleEndedIterator for Values<'_> {
     fn next_back(&mut self) -> Option<Self::Item> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if self.len > 0 {
+            crate::work::tab();
+        }
         loop {
             if let Some(value) = self.back.next_back() {
                 self.len -= 1;
