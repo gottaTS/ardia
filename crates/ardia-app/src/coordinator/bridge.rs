@@ -139,6 +139,7 @@ pub(crate) struct TabRuntime {
     pub consumed_auto_home: bool,
     pub reload_on_bind: Option<super::ReloadOnBind>,
     pub launch_card: bool,
+    pub stopped_load: Option<i32>,
     pub closing: bool,
     pub scrolled_down: bool,
     pub page_origin: PageOrigin,
