@@ -33,6 +33,13 @@
       "iphone": "shared",
       "android": "shared"
     },
+    "apple-passwords-autofill": {
+      "title": "Fill logins from Apple Passwords with the system AutoFill panel",
+      "core": "platform-native",
+      "desktop": "implemented",
+      "iphone": "implemented",
+      "android": "desktop-only:macos-standard-responder"
+    },
     "auto-archive-tabs": {
       "title": "Auto-archive inactive tabs",
       "core": "ardia-browsing-core",
