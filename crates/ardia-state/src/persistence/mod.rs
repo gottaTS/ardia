@@ -1,8 +1,13 @@
 pub mod documents;
 pub mod guard;
+mod locked;
 pub mod migrations;
 pub mod pin_guard;
 pub mod session;
+#[cfg(test)]
+pub(crate) mod test_support;
+#[cfg(test)]
+pub(crate) use locked::tests as lock_tests;
 pub(crate) mod written;
 
 #[cfg(unix)]
@@ -25,14 +30,23 @@ mod directory_sync;
 #[path = "sync_folder.rs"]
 mod directory_sync;
 
-use directory_sync::sync_dir;
+#[cfg(any(windows, test))]
+mod settle_file;
+#[cfg(any(not(windows), test))]
+mod settle_folder;
+
 use platform::private_new_file;
 use rename::rename_no_replace;
 use serde_json::Value;
 use std::fs::{self, File};
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+
+#[cfg(windows)]
+use settle_file as platform_settle;
+#[cfg(not(windows))]
+use settle_folder as platform_settle;
 
 pub const PRIVATE_FILE_MODE: u32 = 0o600;
 pub const PRIVATE_FOLDER_MODE: u32 = 0o700;
@@ -144,6 +158,7 @@ fn pause_here(slot: &parking_lot::Mutex<Vec<RenamePause>>, root: &Path) {
 pub struct DataDir {
     root: PathBuf,
     fence: std::sync::Arc<WriteFence>,
+    locks: locked::LockWait,
 }
 
 impl PartialEq for DataDir {
@@ -157,19 +172,6 @@ impl Eq for DataDir {}
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 static ASIDE_COUNTER: AtomicU64 = AtomicU64::new(0);
 const ASIDE_ATTEMPTS: usize = 16;
-
-fn not_regular() -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, "not a regular file")
-}
-
-fn open_regular(path: &Path) -> io::Result<Option<File>> {
-    match platform::read_options().open(path) {
-        Ok(file) if file.metadata()?.is_file() => Ok(Some(file)),
-        Ok(_) => Err(not_regular()),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e),
-    }
-}
 
 pub fn aside_name(name: &str, now: i64, n: u64) -> String {
     format!(
@@ -210,7 +212,52 @@ fn plain_name(name: &str) -> Result<&str, PersistError> {
 }
 
 fn keep_aside_link(from: &Path, to: &Path) -> io::Result<()> {
+    #[cfg(test)]
+    test_support::refuse_from(test_support::Refused::Links)?;
     fs::hard_link(from, to)
+}
+
+fn keep_aside_rename(from: &Path, to: &Path) -> io::Result<()> {
+    #[cfg(test)]
+    test_support::refuse_from(test_support::Refused::LinksAndNewNames)?;
+    rename_no_replace(from, to)
+}
+
+fn sync_file(file: &fs::File, _path: &Path) -> io::Result<()> {
+    #[cfg(test)]
+    if test_support::file_synced(_path) {
+        return Ok(());
+    }
+    file.sync_all()
+}
+
+fn sync_dir(root: &Path) -> io::Result<()> {
+    #[cfg(test)]
+    if test_support::folder_synced() {
+        return Ok(());
+    }
+    directory_sync::sync_dir(root)
+}
+
+fn settle(file: &File, to: &Path, root: &Path) -> io::Result<()> {
+    #[cfg(test)]
+    if let Some(settled) = test_support::settle(file, to, root) {
+        return settled;
+    }
+    platform_settle::settle(file, to, root)
+}
+
+fn publish(
+    from: &Path,
+    to: &Path,
+    place: impl Fn(&Path, &Path) -> io::Result<()>,
+) -> io::Result<()> {
+    #[cfg(test)]
+    test_support::reached();
+    place(from, to)?;
+    #[cfg(test)]
+    test_support::published(from, to);
+    Ok(())
 }
 
 impl DataDir {
@@ -218,6 +265,7 @@ impl DataDir {
         DataDir {
             root: root.into(),
             fence: std::sync::Arc::default(),
+            locks: Default::default(),
         }
     }
 
@@ -246,11 +294,9 @@ impl DataDir {
     #[cfg_attr(debug_assertions, track_caller)]
     pub fn read(&self, name: &str, max_bytes: usize) -> Result<Option<Vec<u8>>, PersistError> {
         ardia_profile::strict::blocking(ardia_profile::strict::Blocking::File);
-        let Some(file) = open_regular(&self.path(name)?)? else {
+        let Some(bytes) = self.locks.read(&self.path(name)?, max_bytes as u64 + 1)? else {
             return Ok(None);
         };
-        let mut bytes = Vec::new();
-        file.take(max_bytes as u64 + 1).read_to_end(&mut bytes)?;
         if bytes.len() > max_bytes {
             return Err(PersistError::Json(JsonProblem::TooLarge));
         }
@@ -267,8 +313,24 @@ impl DataDir {
         }
     }
 
+    fn is_locked(&self, problem: &PersistError) -> bool {
+        matches!(problem, PersistError::Io(e) if self.locks.is_held(e))
+    }
+
     pub fn exists(&self, name: &str) -> bool {
         self.path(name).is_ok_and(|p| p.exists())
+    }
+
+    fn new_temp(&self, prefix: &str, numbers: &AtomicU64) -> io::Result<(PathBuf, File)> {
+        loop {
+            let number = numbers.fetch_add(1, Ordering::Relaxed);
+            let name = format!("{prefix}.{}.{number}.tmp", std::process::id());
+            let temp = self.root.join(name);
+            match private_new_file().open(&temp) {
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+                opened => return opened.map(|file| (temp, file)),
+            }
+        }
     }
 
     #[cfg_attr(debug_assertions, track_caller)]
@@ -276,26 +338,19 @@ impl DataDir {
         ardia_profile::strict::blocking(ardia_profile::strict::Blocking::File);
         let target = self.path(name)?;
         create_private_root(&self.root)?;
-        let temp = self.root.join(format!(
-            ".{name}.{}.{}.tmp",
-            std::process::id(),
-            TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
-        ));
-        let staged = (|| {
-            let mut file = private_new_file().open(&temp)?;
-            file.write_all(bytes)?;
-            file.sync_all()
-        })()
-        .map_err(PersistError::from);
+        let (temp, mut file) = self.new_temp(&format!(".{name}"), &TEMP_COUNTER)?;
+        let staged = file
+            .write_all(bytes)
+            .and_then(|()| sync_file(&file, &temp))
+            .map_err(PersistError::from);
         #[cfg(any(test, feature = "test-hooks"))]
         pause_here(&PAUSE_BEFORE_RENAME, &self.root);
         let written = staged.and_then(|()| {
             self.fence.commit(|| {
                 #[cfg(any(test, feature = "test-hooks"))]
                 pause_here(&PAUSE_AFTER_ADMISSION, &self.root);
-                fs::rename(&temp, &target)?;
-                sync_dir(&self.root)?;
-                Ok(())
+                publish(&temp, &target, |from, to| fs::rename(from, to))?;
+                settle(&file, &target, &self.root)
             })
         });
         if written.is_err() {
@@ -306,6 +361,7 @@ impl DataDir {
 
     fn publish_staged_new_with<L, R>(
         &self,
+        file: &File,
         temp: &Path,
         target: &Path,
         link: &L,
@@ -315,18 +371,18 @@ impl DataDir {
         L: Fn(&Path, &Path) -> io::Result<()>,
         R: Fn(&Path, &Path) -> io::Result<()>,
     {
-        self.fence.commit(|| match link(temp, target) {
+        self.fence.commit(|| match publish(temp, target, link) {
             Ok(()) => {
-                if let Err(e) = sync_dir(&self.root) {
+                if let Err(e) = settle(file, target, &self.root) {
                     let _ = fs::remove_file(target);
                     return Err(e);
                 }
                 Ok(true)
             }
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Ok(false),
-            Err(_) => match rename_excl(temp, target) {
+            Err(_) => match publish(temp, target, rename_excl) {
                 Ok(()) => {
-                    if let Err(e) = sync_dir(&self.root) {
+                    if let Err(e) = settle(file, target, &self.root) {
                         let _ = fs::remove_file(target);
                         return Err(e);
                     }
@@ -340,7 +396,7 @@ impl DataDir {
 
     #[cfg_attr(debug_assertions, track_caller)]
     pub fn create_new(&self, name: &str, bytes: &[u8]) -> Result<bool, PersistError> {
-        self.create_new_with(name, bytes, &keep_aside_link, &rename_no_replace)
+        self.create_new_with(name, bytes, &keep_aside_link, &keep_aside_rename)
     }
 
     #[cfg_attr(debug_assertions, track_caller)]
@@ -358,22 +414,16 @@ impl DataDir {
         ardia_profile::strict::blocking(ardia_profile::strict::Blocking::File);
         let target = self.path(name)?;
         create_private_root(&self.root)?;
-        let temp = self.root.join(format!(
-            ".{name}.new.{}.{}.tmp",
-            std::process::id(),
-            TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
-        ));
-        let staged = (|| {
-            let mut file = private_new_file().open(&temp)?;
-            file.write_all(bytes)?;
-            file.sync_all()
-        })()
-        .map_err(PersistError::from);
+        let (temp, mut file) = self.new_temp(&format!(".{name}.new"), &TEMP_COUNTER)?;
+        let staged = file
+            .write_all(bytes)
+            .and_then(|()| sync_file(&file, &temp))
+            .map_err(PersistError::from);
         if let Err(e) = staged {
             let _ = fs::remove_file(&temp);
             return Err(e);
         }
-        let created = self.publish_staged_new_with(&temp, &target, link, rename_excl);
+        let created = self.publish_staged_new_with(&file, &temp, &target, link, rename_excl);
         let _ = fs::remove_file(&temp);
         match created {
             Err(PersistError::Io(ref e))
@@ -390,9 +440,8 @@ impl DataDir {
                     };
                     let write = (|| {
                         file.write_all(bytes)?;
-                        file.sync_all()?;
-                        drop(file);
-                        sync_dir(&self.root)
+                        sync_file(&file, &target)?;
+                        settle(&file, &target, &self.root)
                     })();
                     if let Err(e) = write {
                         let _ = fs::remove_file(&target);
@@ -407,7 +456,7 @@ impl DataDir {
 
     #[cfg_attr(debug_assertions, track_caller)]
     pub fn keep_aside(&self, name: &str, now: i64) -> Result<Option<String>, PersistError> {
-        self.keep_aside_with(name, now, keep_aside_link, rename_no_replace)
+        self.keep_aside_with(name, now, keep_aside_link, keep_aside_rename)
     }
 
     #[cfg_attr(debug_assertions, track_caller)]
@@ -423,20 +472,13 @@ impl DataDir {
         R: Fn(&Path, &Path) -> io::Result<()>,
     {
         ardia_profile::strict::blocking(ardia_profile::strict::Blocking::File);
-        let Some(mut source) = open_regular(&self.path(name)?)? else {
+        let Some(mut source) = self.locks.open(&self.path(name)?)? else {
             return Ok(None);
         };
-        let temp = self.root.join(format!(
-            ".{name}.aside.{}.{}.tmp",
-            std::process::id(),
-            TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
-        ));
-        let staged = (|| {
-            let mut copy = private_new_file().open(&temp)?;
-            io::copy(&mut source, &mut copy)?;
-            copy.sync_all()
-        })()
-        .map_err(PersistError::from);
+        let (temp, mut copy) = self.new_temp(&format!(".{name}.aside"), &TEMP_COUNTER)?;
+        let staged = io::copy(&mut source, &mut copy)
+            .and_then(|_| sync_file(&copy, &temp))
+            .map_err(PersistError::from);
         if let Err(e) = staged {
             let _ = fs::remove_file(&temp);
             return Err(e);
@@ -446,38 +488,44 @@ impl DataDir {
                 let aside =
                     aside_name(name, now, ASIDE_COUNTER.fetch_add(1, Ordering::Relaxed) + 1);
                 let target = self.path(&aside)?;
-                let created =
-                    match self.publish_staged_new_with(&temp, &target, &link, &rename_excl) {
-                        Err(PersistError::Io(ref e))
-                            if matches!(
-                                e.kind(),
-                                io::ErrorKind::Unsupported | io::ErrorKind::InvalidInput
-                            ) =>
-                        {
-                            self.fence.commit(|| {
-                                let mut copy = match private_new_file().open(&target) {
-                                    Ok(file) => file,
-                                    Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
-                                        return Ok(false);
-                                    }
-                                    Err(e) => return Err(e),
-                                };
-                                let write = (|| {
-                                    let mut staged = fs::File::open(&temp)?;
-                                    io::copy(&mut staged, &mut copy)?;
-                                    copy.sync_all()?;
-                                    drop(copy);
-                                    sync_dir(&self.root)
-                                })();
-                                if let Err(e) = write {
-                                    let _ = fs::remove_file(&target);
-                                    return Err(e);
+                let created = match self.publish_staged_new_with(
+                    &copy,
+                    &temp,
+                    &target,
+                    &link,
+                    &rename_excl,
+                ) {
+                    Err(PersistError::Io(ref e))
+                        if matches!(
+                            e.kind(),
+                            io::ErrorKind::Unsupported | io::ErrorKind::InvalidInput
+                        ) =>
+                    {
+                        self.fence.commit(|| {
+                            #[cfg(test)]
+                            test_support::refuse_from(test_support::Refused::KeepingAside)?;
+                            let mut copy = match private_new_file().open(&target) {
+                                Ok(file) => file,
+                                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                                    return Ok(false);
                                 }
-                                Ok(true)
-                            })?
-                        }
-                        other => other?,
-                    };
+                                Err(e) => return Err(e),
+                            };
+                            let write = (|| {
+                                let mut staged = fs::File::open(&temp)?;
+                                io::copy(&mut staged, &mut copy)?;
+                                sync_file(&copy, &target)?;
+                                settle(&copy, &target, &self.root)
+                            })();
+                            if let Err(e) = write {
+                                let _ = fs::remove_file(&target);
+                                return Err(e);
+                            }
+                            Ok(true)
+                        })?
+                    }
+                    other => other?,
+                };
                 if created {
                     return Ok(Some(aside));
                 }
@@ -648,6 +696,29 @@ mod tests {
         assert_eq!(data.list("b").len(), 3);
         assert!(data.remove(&aside).unwrap());
         assert!(!data.remove(&aside).unwrap());
+    }
+
+    #[test]
+    fn a_taken_temp_name_is_left_alone_and_the_next_one_used() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = DataDir::new(dir.path());
+        let temp = |number| format!(".session.json.{}.{number}.tmp", std::process::id());
+        for number in 0..3 {
+            let mut file = private_new_file()
+                .open(dir.path().join(temp(number)))
+                .unwrap();
+            file.write_all(b"leftover").unwrap();
+        }
+        let numbers = AtomicU64::new(0);
+        let (path, file) = data.new_temp(".session.json", &numbers).unwrap();
+        drop(file);
+        assert_eq!(path, dir.path().join(temp(3)));
+        for number in 0..3 {
+            let kept = fs::read(dir.path().join(temp(number))).unwrap();
+            assert_eq!(kept, b"leftover");
+        }
+        let gone = DataDir::new(dir.path().join("gone"));
+        assert!(gone.new_temp(".session.json", &numbers).is_err());
     }
 
     #[cfg(unix)]
