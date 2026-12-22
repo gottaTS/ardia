@@ -43,12 +43,15 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/process/launch.h"
 #include "base/process/process.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/values.h"
@@ -554,6 +557,11 @@ std::wstring AppRefusal(HMODULE module, int result) {
   return reason + L" (code " + std::to_wstring(result) + L").";
 }
 
+void HoldRecoveryNoticeOpen(const std::wstring& text) {
+  ::MessageBoxW(nullptr, text.c_str(), L"Ardia",
+                MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST);
+}
+
 void ShowRecoveryNotice(const std::wstring& folder) {
   if (IsBackgroundLaunch()) {
     return;
@@ -563,8 +571,13 @@ void ShowRecoveryNotice(const std::wstring& folder) {
       L"here, each one loads when you click it. If Ardia opened empty, your "
       L"last session is saved in " +
       folder + L".\n\nYour bookmarks, history and passwords are untouched.";
-  ::MessageBoxW(nullptr, text.c_str(), L"Ardia",
-                MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST);
+  static base::NoDestructor<scoped_refptr<base::SingleThreadTaskRunner>>
+      notice_thread(base::ThreadPool::CreateCOMSTATaskRunner(
+          {base::MayBlock(), base::TaskPriority::USER_BLOCKING,
+           base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
+          base::SingleThreadTaskRunnerThreadMode::DEDICATED));
+  (*notice_thread)
+      ->PostTask(FROM_HERE, base::BindOnce(&HoldRecoveryNoticeOpen, text));
 }
 
 void ClaimGuardUntilOwned(int attempts_left) {

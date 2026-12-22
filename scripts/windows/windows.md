@@ -247,7 +247,9 @@ The bullets below that name the React Native app describe what it did, for an up
   Task Manager or a power cut counts as an unfinished start too. It notes the folder it tried in `launch-rescue.json`
   first, and forgets it once a start has settled. If the guard fires again before that, the app opens empty, so a session
   that crashes Ardia every time gets an empty start after at most four crashes. Nothing in `Recovery` is changed or
-  deleted. The other three files are caches or looks that Ardia rebuilds, so they stay there. Chromium's profile (bookmarks,
+  deleted. The other three files are caches or looks that Ardia rebuilds, so they stay there. The message has its own
+  thread (`ShowRecoveryNotice` in `main.cc`), so a start still counts as finished, and Ardia can still quit, while it is
+  open (#13814). Chromium's profile (bookmarks,
   history, passwords, cookies) isn't touched. #2097's recording (the app gone about 4 s after its window appears, at
   every launch after onboarding) is that shape; the launch log now kept in `Logs` says what ended it.
 - **Crash reports.** The GPUI app reads `<profile>\Crashpad\reports`, where the profile is the one the engine reports (`crates/ardia-telemetry/src/native_crash/dump_folder.rs`), and nothing when `BREAKPAD_DUMP_LOCATION` is set or `host.info` doesn't say `crashesStayInProfile` (#13317). The module and `.ts` files below served the retired shell. `ArdiaApp.crashReports(since)` lists the minidumps Chromium's crash handler (Crashpad) wrote after
