@@ -1,0 +1,23 @@
+note Sign in with a made-up name and password
+open http://127.0.0.1:8799/login
+wait 4
+click 590,401
+type sam
+click 590,467
+type made-up-pass
+key enter
+wait 5
+note The browser offers to save the password
+shot asked
+control passwords.prompts {}
+wait 2
+note Click Save in Ardia's prompt
+click 966,234
+wait 3
+shot saved
+control passwords.prompts {}
+note Open the sign-in page again
+open http://127.0.0.1:8799/login
+wait 5
+shot again
+wait 1
