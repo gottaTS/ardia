@@ -657,7 +657,7 @@ impl LittleArdiaWindowView {
         let engine = state.default_search_engine();
         let now = ardia_state::store::now_ms();
         if let PanelMsg::Key(key) = &msg
-            && self.panel.queue_key(*key)
+            && self.panel.queue_key(*key, cx)
         {
             return;
         }

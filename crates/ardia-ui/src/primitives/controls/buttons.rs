@@ -1508,6 +1508,11 @@ impl PushButton {
             .filter(|_| enabled)
             .map(|press| -> ClickHandler {
                 Rc::new(move |event, window, cx| {
+                    if kind == ButtonKind::Primary
+                        && crate::primitives::text_input::a_paste_waits(window, cx)
+                    {
+                        return;
+                    }
                     if matches!(event, ClickEvent::Keyboard(_)) {
                         ardia_telemetry::counts::count("sheet_button_key_presses");
                     }

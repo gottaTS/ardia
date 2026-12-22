@@ -26,7 +26,10 @@ use gpui::{
 use unicode_segmentation::UnicodeSegmentation;
 
 mod limits;
+mod pasting;
 mod selection_drag;
+
+pub use pasting::{PasteboardLater, PasteboardRead, a_paste_waits};
 
 actions!(
     ardia_input,
@@ -477,6 +480,7 @@ pub struct TextInput {
     viewport: Viewport,
     pointer: PointerState,
     paste: PasteSession,
+    slow_paste: Option<pasting::SlowPaste>,
     spelling: Spelling,
     words: Option<std::sync::Arc<dyn editing::TextFieldServices>>,
     refused_long: bool,
@@ -552,7 +556,7 @@ impl Viewport {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum InlineText {
     None,
     Marked(Range<usize>),
@@ -887,9 +891,7 @@ pub fn pasteboard_text(item: &ClipboardItem) -> Option<String> {
 }
 
 fn clipboard_text(cx: &mut App) -> Option<String> {
-    TextServices::get(cx)
-        .and_then(|services| services.pasteboard_text())
-        .or_else(|| cx.read_from_clipboard().as_ref().and_then(pasteboard_text))
+    cx.read_from_clipboard().as_ref().and_then(pasteboard_text)
 }
 
 #[derive(Clone)]
@@ -898,13 +900,6 @@ pub struct EngineClipboard(
 );
 
 impl gpui::Global for EngineClipboard {}
-
-type PasteboardRead = futures::future::BoxFuture<'static, Option<String>>;
-
-#[derive(Clone)]
-pub struct PasteboardLater(pub std::sync::Arc<dyn Fn() -> Option<PasteboardRead> + Send + Sync>);
-
-impl gpui::Global for PasteboardLater {}
 
 fn engine_answer_or(
     answer: Option<String>,
@@ -1005,6 +1000,7 @@ impl TextInput {
             viewport: Viewport::default(),
             pointer: PointerState::default(),
             paste: PasteSession::default(),
+            slow_paste: None,
             spelling: Spelling::default(),
             words,
             refused_long: false,
@@ -1594,6 +1590,9 @@ impl TextInput {
             }
             _ => return,
         };
+        if self.text[typed_end..] == *suffix {
+            return;
+        }
         self.text.truncate(typed_end);
         self.inline = if suffix.is_empty() {
             InlineText::None
@@ -2308,30 +2307,24 @@ impl TextInput {
     }
 
     fn paste_clipboard(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let Some(engine) = cx.try_global::<EngineClipboard>().cloned() else {
-            let later = cx
-                .try_global::<PasteboardLater>()
-                .and_then(|later| (later.0)());
-            if let Some(reading) = later {
-                self.paste_when_ready(reading, None, window, cx);
-            } else if let Some(text) = clipboard_text(cx) {
-                self.paste.cancel();
-                self.insert_pasted(&text, cx);
-            }
-            return;
-        };
-        self.paste_when_ready((engine.0)(), Some(clipboard_text), window, cx);
+        if let Some(engine) = cx.try_global::<EngineClipboard>().cloned() {
+            self.paste_from_engine(&engine, window, cx);
+        } else if let Some(later) = cx.try_global::<PasteboardLater>().cloned() {
+            self.paste_off_main((later.0)(), window, cx);
+        } else if let Some(text) = clipboard_text(cx) {
+            self.insert_pasted(&text, cx);
+        }
     }
 
-    fn paste_when_ready(
+    fn paste_from_engine(
         &mut self,
-        mut reading: futures::future::LocalBoxFuture<'static, Option<String>>,
-        fallback: Option<fn(&mut App) -> Option<String>>,
+        engine: &EngineClipboard,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
+        let mut reading = (engine.0)();
         let paste = move |input: &mut Self, answer, cx: &mut Context<Self>| {
-            let text = engine_answer_or(answer, || fallback.and_then(|read| read(cx)));
+            let text = engine_answer_or(answer, || clipboard_text(cx));
             if let Some(text) = text {
                 input.insert_pasted(&text, cx);
             }
@@ -2341,7 +2334,6 @@ impl TextInput {
             paste(self, answer, cx);
             return;
         }
-        let engine_paste = fallback.is_some();
         let session = self.paste.begin();
         let revision = self.text_revision;
         let selection = self.selection.clone();
@@ -2357,8 +2349,7 @@ impl TextInput {
                     if focused && current {
                         paste(input, answer, cx);
                     }
-                    let inserted = current && input.text_revision != revision;
-                    input.release_held_returns(focused && (engine_paste || inserted), cx);
+                    input.release_held_returns(focused, cx);
                 })
                 .ok();
         })
@@ -2373,7 +2364,7 @@ impl TextInput {
                         if !held.is_empty() {
                             input.paste.generation += 1;
                         }
-                        let replay = engine_paste && input.focus.is_focused(window);
+                        let replay = input.focus.is_focused(window);
                         input.release_held_returns(replay, cx);
                     }
                 })
@@ -2397,6 +2388,9 @@ impl TextInput {
     }
 
     fn press_return(&mut self, kind: SubmitKind, cx: &mut Context<Self>) {
+        if self.waits_for_paste() {
+            return;
+        }
         if let Some(held) = &mut self.paste.held_returns {
             held.push(kind);
             return;
@@ -3500,6 +3494,7 @@ impl Render for TextInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let focused = self.focus.is_focused(window);
         self.publish_session(focused, window, cx);
+        self.end_outdated_paste(window);
         let shown = self.a11y_shown_text();
         let selection = self.a11y_selection();
         let role = self.a11y_role();
@@ -4976,112 +4971,186 @@ mod tests {
         assert_eq!(text_of(&input, cx), "typedsecond");
     }
 
-    #[gpui::test]
-    fn a_pasteboard_read_off_the_main_thread_lands_only_in_the_field_that_asked(
-        cx: &mut TestAppContext,
-    ) {
-        type Reads = std::sync::Arc<
-            std::sync::Mutex<Vec<futures::channel::oneshot::Sender<Option<String>>>>,
-        >;
-        let reads: Reads = Default::default();
+    type Reads =
+        std::sync::Arc<std::sync::Mutex<Vec<futures::channel::oneshot::Sender<Option<String>>>>>;
+
+    fn slow_pasteboard(cx: &mut TestAppContext) -> Reads {
+        let reads = Reads::default();
         let pending = reads.clone();
         cx.update(|cx| {
             cx.set_global(PasteboardLater(std::sync::Arc::new(move || {
                 let (send, receive) = futures::channel::oneshot::channel();
-                pending.lock().ok()?.push(send);
-                Some(futures::FutureExt::boxed(async move {
-                    receive.await.ok().flatten()
-                }))
+                pending.lock().unwrap().push(send);
+                futures::FutureExt::boxed(async move { receive.await.ok().flatten() })
             })))
         });
-        let answer = |text: &str| {
-            let send = reads.lock().unwrap().remove(0);
-            send.send(Some(text.to_owned())).ok();
-        };
-        let (input, cx) = field(cx, false);
+        reads
+    }
 
-        input.update_in(cx, |i, window, cx| i.paste(&Paste, window, cx));
-        cx.simulate_input("x");
-        assert!(input.update(cx, |i, cx| i.undo(cx)));
-        answer("stale after undo");
-        cx.run_until_parked();
-        assert_eq!(text_of(&input, cx), "");
-
-        input.update_in(cx, |i, window, cx| i.paste(&Paste, window, cx));
-        cx.run_until_parked();
-        assert_eq!(
-            text_of(&input, cx),
-            "",
-            "the field does not wait on the read"
-        );
-        answer("from the phone");
-        cx.run_until_parked();
-        assert_eq!(text_of(&input, cx), "from the phone");
-
-        input.update_in(cx, |i, window, cx| i.paste(&Paste, window, cx));
-        cx.simulate_input(" typed");
-        answer("late");
-        cx.run_until_parked();
-        assert_eq!(text_of(&input, cx), "from the phone typed");
-
-        let submissions = std::rc::Rc::new(std::cell::Cell::new(0));
-        let seen = submissions.clone();
+    fn submits_of(
+        input: &Entity<TextInput>,
+        cx: &mut VisualTestContext,
+    ) -> std::rc::Rc<std::cell::Cell<usize>> {
+        let submits = std::rc::Rc::new(std::cell::Cell::new(0));
+        let seen = submits.clone();
         cx.update(|_, cx| {
-            cx.subscribe(&input, move |_, event: &InputEvent, _| {
-                if matches!(event, InputEvent::Submit(_)) {
-                    seen.set(seen.get() + 1);
-                }
+            cx.subscribe(input, move |_, event: &InputEvent, _| {
+                seen.set(seen.get() + usize::from(matches!(event, InputEvent::Submit(_))));
             })
             .detach()
         });
-        input.update_in(cx, |i, window, cx| i.paste(&Paste, window, cx));
-        input.update_in(cx, |i, window, cx| i.submit(&Submit, window, cx));
-        answer("");
-        cx.run_until_parked();
-        assert_eq!(submissions.get(), 0);
+        submits
+    }
 
-        input.update_in(cx, |i, window, cx| i.paste(&Paste, window, cx));
-        input.update_in(cx, |i, window, cx| i.submit(&Submit, window, cx));
-        cx.executor().advance_clock(PASTE_HOLDS_RETURN_FOR);
-        cx.run_until_parked();
-        answer("too late");
-        cx.run_until_parked();
-        assert_eq!(submissions.get(), 0);
-        assert_eq!(text_of(&input, cx), "from the phone typed");
+    #[derive(Clone, Copy, Debug)]
+    enum Act {
+        Paste,
+        Return,
+        Type,
+        Caret,
+        SelectAll,
+        Answer,
+        Timeout,
+        FocusAwayAndBack,
+        Reset,
+        Compose,
+        Complete,
+    }
 
-        input.update_in(cx, |i, window, cx| i.paste(&Paste, window, cx));
-        input.update_in(cx, |i, window, cx| i.submit(&Submit, window, cx));
-        answer(" and pasted");
-        cx.run_until_parked();
-        assert_eq!(submissions.get(), 1);
-        assert_eq!(text_of(&input, cx), "from the phone typed and pasted");
+    fn histories(acts: &[Act], steps: u32) -> impl Iterator<Item = Vec<Act>> + '_ {
+        (0..acts.len().pow(steps)).map(move |number| {
+            (0..steps)
+                .map(|step| acts[number / acts.len().pow(step) % acts.len()])
+                .collect()
+        })
+    }
+
+    fn act_on(input: &Entity<TextInput>, act: Act, cx: &mut VisualTestContext) {
+        match act {
+            Act::Paste => input.update_in(cx, |i, window, cx| i.paste(&Paste, window, cx)),
+            Act::Return => input.update_in(cx, |i, window, cx| i.submit(&Submit, window, cx)),
+            Act::Type => input.update_in(cx, |i, window, cx| {
+                i.replace_text_in_range(None, "x", window, cx)
+            }),
+            Act::Caret => input.update(cx, |i, cx| {
+                let to = if i.cursor() == 0 { i.text.len() } else { 0 };
+                i.move_to(to, cx)
+            }),
+            Act::SelectAll => {
+                input.update_in(cx, |i, window, cx| i.select_all(&SelectAll, window, cx))
+            }
+            Act::Answer => {}
+            Act::Timeout => cx.executor().advance_clock(pasting::PASTE_GIVES_UP_AFTER),
+            Act::FocusAwayAndBack => cx.update(|window, cx| {
+                window.blur(cx);
+                focus_input(input, window, cx);
+            }),
+            Act::Reset => input.update(cx, |i, cx| i.reset_text("r", cx)),
+            Act::Compose => input.update_in(cx, |i, window, cx| {
+                i.replace_and_mark_text_in_range(None, "に", None, window, cx)
+            }),
+            Act::Complete => input.update(cx, |i, cx| i.set_completion("zz", cx)),
+        }
     }
 
     #[gpui::test]
-    fn a_synchronous_paste_releases_return_from_an_older_remote_read(cx: &mut TestAppContext) {
-        let (input, cx) = field(cx, true);
-        cx.write_to_clipboard(ClipboardItem::new_string("local".to_owned()));
-        for text in ["local", "ready"] {
-            input.update(cx, |i, cx| i.reset_text("", cx));
-            let (send, read) = futures::channel::oneshot::channel();
-            let pending = Box::pin(async move { read.await.ok() });
-            input.update_in(cx, |i, window, cx| {
-                i.paste_when_ready(pending, None, window, cx)
-            });
-            if text == "ready" {
+    fn a_slow_paste_lands_only_in_a_field_nothing_has_changed_since(cx: &mut TestAppContext) {
+        let reads = slow_pasteboard(cx);
+        let (input, cx) = field(cx, false);
+        let submits = submits_of(&input, cx);
+        let acts = [
+            Act::Paste,
+            Act::Return,
+            Act::Type,
+            Act::Caret,
+            Act::Answer,
+            Act::Timeout,
+            Act::FocusAwayAndBack,
+            Act::Reset,
+            Act::Compose,
+            Act::Complete,
+        ];
+        for rest in histories(&acts, 3) {
+            input.update(cx, |i, cx| i.reset_text("ab", cx));
+            input.update(cx, |i, cx| i.move_to(1, cx));
+            cx.run_until_parked();
+            reads.lock().unwrap().clear();
+            cx.run_until_parked();
+            submits.set(0);
+            let (mut waits, mut returns) = (false, 0);
+            for act in std::iter::once(Act::Paste).chain(rest.iter().copied()) {
+                let (text, at) = input.read_with(cx, |i, _| (i.text.clone(), i.selection()));
+                act_on(&input, act, cx);
+                let mut expected = text.clone();
+                match act {
+                    Act::Paste => waits = true,
+                    Act::Return => returns += usize::from(!waits),
+                    Act::Answer => {
+                        for read in std::mem::take(&mut *reads.lock().unwrap()) {
+                            read.send(Some("<p>".into())).ok();
+                        }
+                        if std::mem::take(&mut waits) {
+                            expected.replace_range(at, "<p>");
+                        }
+                    }
+                    Act::Complete => {
+                        expected = text_of(&input, cx);
+                        waits &= expected == text;
+                    }
+                    _ => {
+                        expected = text_of(&input, cx);
+                        waits = false;
+                    }
+                }
+                cx.run_until_parked();
+                let history = format!("{act:?} in Paste, {rest:?}");
+                assert_eq!(text_of(&input, cx), expected, "{history}");
+                assert_eq!(submits.get(), returns, "{history}");
+                let field_waits = input.read_with(cx, |i, _| i.waits_for_paste());
+                assert_eq!(field_waits, waits, "{history}");
+                assert_eq!(cx.update(|window, cx| a_paste_waits(window, cx)), waits);
+            }
+        }
+    }
+
+    #[gpui::test]
+    fn a_clipboard_that_answers_at_once_pastes_exactly_like_a_direct_read(cx: &mut TestAppContext) {
+        let (input, cx) = field(cx, false);
+        let submits = submits_of(&input, cx);
+        cx.write_to_clipboard(ClipboardItem::new_string("copied".to_owned()));
+        let acts = [
+            Act::Paste,
+            Act::Return,
+            Act::Type,
+            Act::Caret,
+            Act::SelectAll,
+        ];
+        let mut results = Vec::new();
+        for quick in [false, true] {
+            if quick {
                 cx.update(|_, cx| {
                     cx.set_global(PasteboardLater(std::sync::Arc::new(|| {
-                        Some(Box::pin(async { Some("ready".to_owned()) }))
+                        futures::FutureExt::boxed(std::future::ready(Some("copied".to_owned())))
                     })))
                 });
             }
-            input.update_in(cx, |i, window, cx| i.paste(&Paste, window, cx));
-            input.update_in(cx, |i, window, cx| i.submit(&Submit, window, cx));
-            assert_eq!(text_of(&input, cx), format!("{text}\n"));
-            send.send("stale".to_owned()).unwrap();
-            cx.run_until_parked();
-            assert_eq!(text_of(&input, cx), format!("{text}\n"));
+            let mut result = Vec::new();
+            for history in histories(&acts, 4) {
+                input.update(cx, |i, cx| i.reset_text("ab", cx));
+                let mut seen = Vec::new();
+                for act in history {
+                    act_on(&input, act, cx);
+                    seen.push((
+                        text_of(&input, cx),
+                        input.read_with(cx, |i, _| i.selection()),
+                    ));
+                }
+                cx.run_until_parked();
+                result.push((seen, submits.replace(0)));
+            }
+            results.push(result);
         }
+        assert_eq!(results[0], results[1]);
     }
 
     #[gpui::test]
