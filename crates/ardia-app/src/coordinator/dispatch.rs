@@ -273,7 +273,7 @@ impl AppCoordinator {
                 self.forget_webkit_cookie_profile(&webkit_store);
                 self.forget_profile_binding(&profile);
                 if !stays {
-                    self.delete_engine_profile(engine_profile, &folder, name);
+                    self.delete_engine_profile(engine_profile, &folder, name, webkit_store);
                 } else if let Some(kept) = engine_profile {
                     self.close_blocker_for_profile(kept);
                     self.release_hidden_of_profile(kept);

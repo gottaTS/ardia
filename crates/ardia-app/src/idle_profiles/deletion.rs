@@ -8,6 +8,7 @@ use futures::channel::oneshot::Receiver;
 use super::folders::{data_folder, same_folder_in};
 use super::same_folder;
 use crate::coordinator::AppCoordinator;
+use crate::webkit::store_removal::DataLeft;
 
 pub(crate) const DELETE_PROFILE_DATA: &str = "ac_profile_data_delete";
 
@@ -106,6 +107,7 @@ impl AppCoordinator {
         engine_profile: Option<EngineProfileId>,
         folder: &str,
         name: String,
+        webkit_store: String,
     ) {
         if let Some(profile) = engine_profile {
             self.bridge
@@ -128,24 +130,31 @@ impl AppCoordinator {
         let folder = recorded.as_deref().unwrap_or(folder);
         let args = serde_json::json!({ "folder": folder }).to_string();
         let reply = engine.call_service(DELETE_PROFILE_DATA, "", &args);
+        let webkit = self.remove_webkit_store(webkit_store);
         let me = self.weak();
         let consent = crate::counted::token();
         self.spawn(async move {
-            let left = match reply.await {
-                Ok(answer) if answer["deleted"] == true => None,
-                Ok(_) => Some((
+            let (answer, webkit) = futures::join!(reply, webkit);
+            let chromium = match answer {
+                Ok(answer) if answer["deleted"] == true => DataLeft::Nothing,
+                Ok(_) => DataLeft::UntilRestart,
+                Err(problem) => {
+                    log::warn!("the engine kept a deleted profile's data: {problem}");
+                    DataLeft::Refused
+                }
+            };
+            let left = match chromium.max(webkit) {
+                DataLeft::Nothing => None,
+                DataLeft::UntilRestart => Some((
                     ToastKind::Info,
                     format!("Some data of “{name}” will be deleted when you restart Ardia"),
                 )),
-                Err(problem) => {
-                    log::warn!("the engine kept a deleted profile's data: {problem}");
-                    Some((
-                        ToastKind::Error,
-                        format!(
-                            "Ardia couldn't delete the data of “{name}”. It's still on this computer"
-                        ),
-                    ))
-                }
+                DataLeft::Refused => Some((
+                    ToastKind::Error,
+                    format!(
+                        "Ardia couldn't delete the data of “{name}”. It's still on this computer"
+                    ),
+                )),
             };
             ardia_telemetry::counts::add_for(
                 consent.as_ref(),
