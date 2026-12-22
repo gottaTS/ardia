@@ -1,0 +1,12 @@
+0 say Settings, Automations, Connected accounts
+3 settings
+3 wheel 8
+0 say Connect Confluence with an address that starts with http://
+3 click-at 919,198
+4 type http://wiki.example.test:PORT
+1 key Tab
+3 type me@example.test
+1 key Tab
+3 type made-up-token
+0 say Press Connect
+6 key Return
