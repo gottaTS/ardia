@@ -33,7 +33,7 @@ mod directory_sync;
 use platform::private_new_file;
 use rename::rename_no_replace;
 use serde_json::Value;
-use std::fs;
+use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -303,22 +303,29 @@ impl DataDir {
         self.path(name).is_ok_and(|p| p.exists())
     }
 
+    fn new_temp(&self, prefix: &str, numbers: &AtomicU64) -> io::Result<(PathBuf, File)> {
+        loop {
+            let number = numbers.fetch_add(1, Ordering::Relaxed);
+            let name = format!("{prefix}.{}.{number}.tmp", std::process::id());
+            let temp = self.root.join(name);
+            match private_new_file().open(&temp) {
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+                opened => return opened.map(|file| (temp, file)),
+            }
+        }
+    }
+
     #[cfg_attr(debug_assertions, track_caller)]
     pub fn write_atomic(&self, name: &str, bytes: &[u8]) -> Result<(), PersistError> {
         ardia_profile::strict::blocking(ardia_profile::strict::Blocking::File);
         let target = self.path(name)?;
         create_private_root(&self.root)?;
-        let temp = self.root.join(format!(
-            ".{name}.{}.{}.tmp",
-            std::process::id(),
-            TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
-        ));
-        let staged = (|| {
-            let mut file = private_new_file().open(&temp)?;
-            file.write_all(bytes)?;
-            sync_file(&file, &temp)
-        })()
-        .map_err(PersistError::from);
+        let (temp, mut file) = self.new_temp(&format!(".{name}"), &TEMP_COUNTER)?;
+        let staged = file
+            .write_all(bytes)
+            .and_then(|()| sync_file(&file, &temp))
+            .map_err(PersistError::from);
+        drop(file);
         #[cfg(any(test, feature = "test-hooks"))]
         pause_here(&PAUSE_BEFORE_RENAME, &self.root);
         let written = staged.and_then(|()| {
@@ -390,17 +397,12 @@ impl DataDir {
         ardia_profile::strict::blocking(ardia_profile::strict::Blocking::File);
         let target = self.path(name)?;
         create_private_root(&self.root)?;
-        let temp = self.root.join(format!(
-            ".{name}.new.{}.{}.tmp",
-            std::process::id(),
-            TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
-        ));
-        let staged = (|| {
-            let mut file = private_new_file().open(&temp)?;
-            file.write_all(bytes)?;
-            sync_file(&file, &temp)
-        })()
-        .map_err(PersistError::from);
+        let (temp, mut file) = self.new_temp(&format!(".{name}.new"), &TEMP_COUNTER)?;
+        let staged = file
+            .write_all(bytes)
+            .and_then(|()| sync_file(&file, &temp))
+            .map_err(PersistError::from);
+        drop(file);
         if let Err(e) = staged {
             let _ = fs::remove_file(&temp);
             return Err(e);
@@ -458,17 +460,11 @@ impl DataDir {
         let Some(mut source) = self.locks.open(&self.path(name)?)? else {
             return Ok(None);
         };
-        let temp = self.root.join(format!(
-            ".{name}.aside.{}.{}.tmp",
-            std::process::id(),
-            TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
-        ));
-        let staged = (|| {
-            let mut copy = private_new_file().open(&temp)?;
-            io::copy(&mut source, &mut copy)?;
-            sync_file(&copy, &temp)
-        })()
-        .map_err(PersistError::from);
+        let (temp, mut copy) = self.new_temp(&format!(".{name}.aside"), &TEMP_COUNTER)?;
+        let staged = io::copy(&mut source, &mut copy)
+            .and_then(|_| sync_file(&copy, &temp))
+            .map_err(PersistError::from);
+        drop(copy);
         if let Err(e) = staged {
             let _ = fs::remove_file(&temp);
             return Err(e);
@@ -682,6 +678,29 @@ mod tests {
         assert_eq!(data.list("b").len(), 3);
         assert!(data.remove(&aside).unwrap());
         assert!(!data.remove(&aside).unwrap());
+    }
+
+    #[test]
+    fn a_taken_temp_name_is_left_alone_and_the_next_one_used() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = DataDir::new(dir.path());
+        let temp = |number| format!(".session.json.{}.{number}.tmp", std::process::id());
+        for number in 0..3 {
+            let mut file = private_new_file()
+                .open(dir.path().join(temp(number)))
+                .unwrap();
+            file.write_all(b"leftover").unwrap();
+        }
+        let numbers = AtomicU64::new(0);
+        let (path, file) = data.new_temp(".session.json", &numbers).unwrap();
+        drop(file);
+        assert_eq!(path, dir.path().join(temp(3)));
+        for number in 0..3 {
+            let kept = fs::read(dir.path().join(temp(number))).unwrap();
+            assert_eq!(kept, b"leftover");
+        }
+        let gone = DataDir::new(dir.path().join("gone"));
+        assert!(gone.new_temp(".session.json", &numbers).is_err());
     }
 
     #[cfg(unix)]
