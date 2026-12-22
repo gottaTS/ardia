@@ -111,6 +111,9 @@ pub struct Manager {
     journal: Arc<super::event_journal::EventJournal>,
     journal_watch: Mutex<Option<super::env::Guard>>,
     profile_gate: Arc<host::storage::ProfileStoreGate>,
+    clearing: Arc<crate::plugins::secrets::Clearing>,
+    #[cfg(test)]
+    silent_secrets: Mutex<Option<Arc<crate::plugins::secrets::silent::SilentStore>>>,
     file_image_limiter: Arc<crate::shell::ImageFetchLimiter>,
     image_budgets: Mutex<BTreeMap<String, Arc<super::image_loader::PluginImageBudget>>>,
     cdp_routes: Arc<host::cdp::Routes>,
@@ -186,6 +189,9 @@ impl Manager {
             journal,
             journal_watch: Mutex::new(None),
             profile_gate: Arc::default(),
+            clearing: Arc::default(),
+            #[cfg(test)]
+            silent_secrets: Mutex::new(None),
             file_image_limiter: crate::shell::ImageFetchLimiter::new(
                 super::image_loader::MAX_CONCURRENT_FILE_IMAGE_LOADS,
             ),
@@ -550,6 +556,7 @@ impl Manager {
             cdp_routes: Arc::clone(&self.cdp_routes),
             journal: Arc::clone(&self.journal),
             profile_gate: Arc::clone(&self.profile_gate),
+            clearing: Arc::clone(&self.clearing),
         });
         let pillars = if pillars::wanted(&manifest) {
             match Pillars::new(&ctx, &self.pillar_shared) {

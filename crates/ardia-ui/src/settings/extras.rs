@@ -1986,7 +1986,7 @@ fn remove_plugin(
             ardia_telemetry::counts::add_for(consent.as_ref(), "plugin_removals_cancelled", 1);
             return;
         }
-        let _ = this.update(cx, |view, cx| {
+        let Ok(secrets) = this.update(cx, |view, cx| {
             let removal = match &confirmed {
                 Some(confirmed) => {
                     let removal = view.host.remove_confirmed_plugin(&name, confirmed);
@@ -2000,6 +2000,7 @@ fn remove_plugin(
                     crate::plugins::model::PluginRemoval {
                         removed: true,
                         reason: None,
+                        secrets: None,
                     }
                 }
             };
@@ -2026,7 +2027,29 @@ fn remove_plugin(
                 (false, None) => {}
             }
             cx.notify();
-        });
+            removal.secrets
+        }) else {
+            return;
+        };
+        let Some(secrets) = secrets else {
+            return;
+        };
+        let left = secrets
+            .await
+            .unwrap_or_else(|_| Some("Its secrets may still be saved.".to_owned()));
+        if let Some(left) = left {
+            let _ = this.update(cx, |view, cx| {
+                view.extras
+                    .official_failures
+                    .entry(name)
+                    .and_modify(|said| {
+                        said.push(' ');
+                        said.push_str(&left);
+                    })
+                    .or_insert(left);
+                cx.notify();
+            });
+        }
     })
     .detach();
 }

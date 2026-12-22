@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use ardia_ui::plugins::model::{PluginRemoval, RemovalIdentity};
+use ardia_ui::plugins::model::{PluginRemoval, RemovalIdentity, SecretsLeft};
 
 use super::super::manifest::ManifestV3;
 use super::super::migrate::{self, Migration};
@@ -11,6 +11,11 @@ use super::Manager;
 use super::updates::CHANGED_WHILE_UPDATING;
 use crate::plugins::folders::PinEntry;
 use crate::plugins::official::{CANCELLED, Download, Limits};
+
+struct Uninstalled {
+    reason: Option<String>,
+    secrets: Option<SecretsLeft>,
+}
 
 impl Manager {
     fn package<'a>(
@@ -348,16 +353,19 @@ impl Manager {
             return PluginRemoval {
                 removed: false,
                 reason: Some("It changed while you were deciding. Try again.".into()),
+                secrets: None,
             };
         }
         match self.uninstall_official_locked(name) {
-            Ok(reason) => PluginRemoval {
+            Ok(Uninstalled { reason, secrets }) => PluginRemoval {
                 removed: true,
                 reason,
+                secrets,
             },
             Err(problem) => PluginRemoval {
                 removed: false,
                 reason: Some(problem),
+                secrets: None,
             },
         }
     }
@@ -372,6 +380,7 @@ impl Manager {
         {
             Some(if self.config.isolated {
                 crate::plugins::secrets::PluginSecrets::isolated(self.config.data_dir.clone())
+                    .answered_by(self.silent_secrets.lock().clone())
             } else {
                 crate::plugins::secrets::PluginSecrets::keychain()
             })
@@ -382,7 +391,45 @@ impl Manager {
         }
     }
 
-    fn uninstall_official_locked(self: &Arc<Self>, name: &str) -> Result<Option<String>, String> {
+    #[cfg(test)]
+    pub(crate) fn answer_secrets_with(
+        &self,
+        store: Arc<crate::plugins::secrets::silent::SilentStore>,
+    ) {
+        *self.silent_secrets.lock() = Some(store);
+    }
+
+    fn clear_secrets_later(&self, name: &str) -> Option<SecretsLeft> {
+        let secrets = self.plugin_secrets()?;
+        let clearing = self.clearing.begin(name);
+        let (tell, left) = futures::channel::oneshot::channel();
+        let plugin = name.to_owned();
+        let started = crate::counted::thread_under(
+            "ardia-plugin-secrets",
+            crate::counted::token(),
+            move || {
+                let problems: Vec<String> = [
+                    super::host::secrets::SecretStore::namespace(&plugin),
+                    plugin.clone(),
+                ]
+                .iter()
+                .filter_map(|kept| secrets.clear(kept).err())
+                .collect();
+                drop(clearing);
+                let problem = (!problems.is_empty()).then(|| problems.join(" "));
+                if let Some(problem) = &problem {
+                    log::warn!(target: "ardia_app::plugins::v3", "{plugin}'s secrets weren't all cleared: {problem}");
+                }
+                let _ = tell.send(problem);
+            },
+        );
+        if let Err(problem) = started {
+            log::warn!(target: "ardia_app::plugins::v3", "{name}'s secrets couldn't be cleared: {problem}");
+        }
+        Some(left)
+    }
+
+    fn uninstall_official_locked(self: &Arc<Self>, name: &str) -> Result<Uninstalled, String> {
         self.cancel_official_install(name);
         if !official::read_receipts(&self.config.data_dir).contains_key(name) {
             return Err(format!("{name} {NOT_OURS}"));
@@ -419,19 +466,14 @@ impl Manager {
         if let Err(problem) = crate::plugins::records::forget_record(&self.config.data_dir, name) {
             warnings.push(problem);
         }
-        if let Some(secrets) = self.plugin_secrets() {
-            if let Err(problem) = secrets.clear(&super::host::secrets::SecretStore::namespace(name))
-            {
-                warnings.push(problem);
-            }
-            if let Err(problem) = secrets.clear(name) {
-                warnings.push(problem);
-            }
-        }
+        let secrets = self.clear_secrets_later(name);
         self.plugins.lock().remove(name);
         self.discover_locked();
         self.shown.forget(name);
         self.env.changed();
-        Ok((!warnings.is_empty()).then(|| warnings.join(" ")))
+        Ok(Uninstalled {
+            reason: (!warnings.is_empty()).then(|| warnings.join(" ")),
+            secrets,
+        })
     }
 }
