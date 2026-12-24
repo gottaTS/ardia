@@ -57,28 +57,28 @@ import java.util.Locale
 
 object ChatGPTCopy {
     const val TITLE = "Browse for Me"
-    const val PRIVACY = "Your search and the text of the pages it read go straight from this phone to OpenAI on your plan, never through a server of ours. Usage counts toward your ChatGPT limits."
-    const val NEEDS_PLAN = "Needs ChatGPT Plus or Pro. Your search and the text of the pages it read go straight from this phone to OpenAI, never through a server of ours."
-    const val CONNECT = "Continue with ChatGPT"
-    const val WAITING = "Waiting for ChatGPT…"
-    const val DISCONNECT_TITLE = "Disconnect ChatGPT?"
-    const val DISCONNECT_MESSAGE = "Browse for Me goes back to answering with Gemini Nano on this phone, where it’s available."
+    const val PRIVACY = "検索内容と読み込んだページのテキストは、当社のサーバーを経由せず、お使いのプランで端末から直接 OpenAI に送信されます。使用量は ChatGPT の利用制限にカウントされます。"
+    const val NEEDS_PLAN = "ChatGPT Plus または Pro が必要です。検索内容と読み込んだページのテキストは、当社のサーバーを経由せず、端末から直接 OpenAI に送信されます。"
+    const val CONNECT = "ChatGPT で続ける"
+    const val WAITING = "ChatGPT の応答を待っています…"
+    const val DISCONNECT_TITLE = "ChatGPT の連携を解除しますか？"
+    const val DISCONNECT_MESSAGE = "Browse for Me は、利用可能な場合、端末上の Gemini Nano で回答するようになります。"
 
-    private val EFFORT_NAMES = mapOf("none" to "None", "minimal" to "Minimal", "low" to "Low", "medium" to "Medium", "high" to "High", "xhigh" to "Extra High")
+    private val EFFORT_NAMES = mapOf("none" to "なし", "minimal" to "最小", "low" to "低", "medium" to "中", "high" to "高", "xhigh" to "最高")
 
     fun subtitle(connected: Boolean): String = if (connected) {
-        "Answers come from your ChatGPT plan. When it can’t answer, Gemini Nano writes them on this phone if it has it."
+        "お使いの ChatGPT プランで回答します。回答できない場合は、対応端末であれば Gemini Nano が端末上で回答を作成します。"
     } else {
-        "Answers are written on this phone by Gemini Nano where your phone has it. On other phones, Browse for Me needs your ChatGPT Plus or Pro plan."
+        "対応端末では Gemini Nano が端末上で回答を作成します。その他の端末では、Browse for Me の利用に ChatGPT Plus または Pro プランが必要です。"
     }
 
-    fun rowValue(connected: Boolean): String = if (connected) "ChatGPT" else "On This Phone"
+    fun rowValue(connected: Boolean): String = if (connected) "ChatGPT" else "この端末"
 
     fun effortName(effort: String): String = EFFORT_NAMES[effort] ?: effort.replaceFirstChar { it.titlecase(Locale.ROOT) }
 }
 
 object TalkToMeCopy {
-    const val TITLE = "Talk to Me"
+    const val TITLE = "音声読み上げ (Talk to Me)"
     private const val MEGABYTE = 1_000_000L
 
     fun size(bytes: Long): String = if (bytes >= MEGABYTE) String.format(Locale.ROOT, "%.1f MB", bytes / MEGABYTE.toDouble()) else "${maxOf(1L, Math.round(bytes / 1000.0))} KB"
@@ -90,11 +90,11 @@ object TalkToMeCopy {
     }
 
     fun footer(on: Boolean, download: TalkToMeVoice.State): String {
-        val parts = mutableListOf("When an answer is done, the bar at its end plays it out loud, or hold your phone to your ear to listen. Phonon, an on-device voice, speaks it on this phone, and nothing you hear leaves it.")
+        val parts = mutableListOf("回答が完了すると、末尾のバーから音声を再生できます。端末を耳に当てて聞くこともできます。オンデバイス音声の Phonon を使用するため、音声が端末外に送信されることはありません。")
         if (!on && download !is TalkToMeVoice.State.Ready) {
-            parts += if (download is TalkToMeVoice.State.Absent) "Turning it on downloads the voice (${size(download.bytes)})." else "Turning it on downloads the voice."
+            parts += if (download is TalkToMeVoice.State.Absent) "オンにすると音声データ（${size(download.bytes)}）をダウンロードします。" else "オンにすると音声データをダウンロードします。"
         }
-        parts += "English only for now: answers in other languages aren’t read aloud."
+        parts += "現在は英語のみ対応しています。その他の言語の回答は読み上げられません。"
         return parts.joinToString(" ")
     }
 }
@@ -130,21 +130,21 @@ private fun ChatGPTGroup(reading: Reading, account: ChatGPTAccount, state: ChatG
         SettingsGroup(footer = ChatGPTCopy.PRIVACY) {
             item { SettingsNavRow("ChatGPT", value = state.accountLabel) }
             if (connection.models.size > 1 && model != null) {
-                item { SettingsPickerRow("Model", connection.models.map { it.slug to it.displayName }, model.slug) { account.choose(it) } }
+                item { SettingsPickerRow("モデル", connection.models.map { it.slug to it.displayName }, model.slug) { account.choose(it) } }
             } else if (model != null) {
-                item { SettingsNavRow("Model", value = model.displayName) }
+                item { SettingsNavRow("モデル", value = model.displayName) }
             }
             if (model != null && model.efforts.isNotEmpty()) {
-                val automatic = model.defaultEffort?.let { "Automatic (${ChatGPTCopy.effortName(it)})" } ?: "Automatic"
+                val automatic = model.defaultEffort?.let { "自動 (${ChatGPTCopy.effortName(it)})" } ?: "自動"
                 val options = listOf("" to automatic) + model.efforts.map { it to ChatGPTCopy.effortName(it) }
-                item { SettingsPickerRow("Thinking", options, connection.effort.orEmpty()) { account.chooseEffort(it.ifEmpty { null }) } }
+                item { SettingsPickerRow("思考レベル", options, connection.effort.orEmpty()) { account.chooseEffort(it.ifEmpty { null }) } }
             }
             item {
-                SettingsNavRow("Check Usage", opensOutside = true) {
+                SettingsNavRow("使用量を確認", opensOutside = true) {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ChatGPTAccount.USAGE_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }
             }
-            item { SettingsButtonRow("Disconnect ChatGPT", destructive = true, busy = state.isDisconnecting) { confirmsDisconnect = true } }
+            item { SettingsButtonRow("ChatGPT の連携を解除", destructive = true, busy = state.isDisconnecting) { confirmsDisconnect = true } }
         }
     } else {
         SettingsGroup(footer = ChatGPTCopy.NEEDS_PLAN) {
@@ -167,9 +167,9 @@ private fun ChatGPTGroup(reading: Reading, account: ChatGPTAccount, state: ChatG
                 TextButton(onClick = {
                     confirmsDisconnect = false
                     reading.disconnectChatGPT()
-                }) { Text("Disconnect", color = scheme.error) }
+                }) { Text("連携解除", color = scheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmsDisconnect = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmsDisconnect = false }) { Text("キャンセル") } },
         )
     }
 }
@@ -187,36 +187,36 @@ private fun TalkToMeGroups(host: TalkToMeHost) {
     }
     if (settings.on && download is TalkToMeVoice.State.Ready) {
         SettingsGroup {
-            item { SettingsPickerRow("Speed", TalkToMe.SPEEDS.map { it to TalkToMeCopy.speed(it) }, settings.speed) { talk.setSpeed(it) } }
+            item { SettingsPickerRow("再生速度", TalkToMe.SPEEDS.map { it to TalkToMeCopy.speed(it) }, settings.speed) { talk.setSpeed(it) } }
         }
-        SettingsGroup(header = "Voice", footer = "Tap a voice to hear it.") {
+        SettingsGroup(header = "音声", footer = "タップすると試聴できます。") {
             TalkVoiceFolder.VOICES.forEach { name ->
                 val value = when (name) {
-                    settings.sampling -> "Playing"
-                    settings.voice -> "Chosen"
+                    settings.sampling -> "再生中"
+                    settings.voice -> "選択中"
                     else -> null
                 }
                 item { SettingsNavRow(name, detail = TalkToMe.ACCENTS[name], value = value) { talk.sample(name) } }
             }
         }
         SettingsGroup {
-            item { SettingsNavRow("Voice Download", value = TalkToMeCopy.size(download.bytes)) }
-            item { SettingsButtonRow("Remove Voice Download", destructive = true) { confirmsRemoval = true } }
+            item { SettingsNavRow("音声データ", value = TalkToMeCopy.size(download.bytes)) }
+            item { SettingsButtonRow("音声データを削除", destructive = true) { confirmsRemoval = true } }
         }
     }
     if (confirmsRemoval) {
         val scheme = MaterialTheme.colorScheme
         AlertDialog(
             onDismissRequest = { confirmsRemoval = false },
-            title = { Text("Remove the Voice Download?") },
-            text = { Text("Talk to Me turns off. You can download the voice again any time.") },
+            title = { Text("音声データを削除しますか？") },
+            text = { Text("音声読み上げがオフになります。音声データはいつでも再ダウンロードできます。") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmsRemoval = false
                     talk.removeDownload()
-                }) { Text("Remove", color = scheme.error) }
+                }) { Text("削除", color = scheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmsRemoval = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmsRemoval = false }) { Text("キャンセル") } },
         )
     }
 }
@@ -226,15 +226,15 @@ private fun SettingsGroupScope.downloadRows(talk: TalkToMe, download: TalkToMeVo
         TalkToMeVoice.State.Checking -> custom {
             val scheme = MaterialTheme.colorScheme
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = SettingsLayout.rowInset).semantics { contentDescription = "Checking for the voice" },
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = SettingsLayout.rowInset).semantics { contentDescription = "音声データを確認中" },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 CircularProgressIndicator(Modifier.size(18.dp), color = scheme.onSurfaceVariant, strokeWidth = 2.dp)
-                Text("Checking for the voice", style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant)
+                Text("音声データを確認中", style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant)
             }
         }
-        is TalkToMeVoice.State.Absent -> item { SettingsButtonRow("Download Voice (${TalkToMeCopy.size(download.bytes)})") { talk.startDownload() } }
+        is TalkToMeVoice.State.Absent -> item { SettingsButtonRow("音声をダウンロード (${TalkToMeCopy.size(download.bytes)})") { talk.startDownload() } }
         is TalkToMeVoice.State.Downloading -> {
             custom {
                 val scheme = MaterialTheme.colorScheme
@@ -244,7 +244,7 @@ private fun SettingsGroupScope.downloadRows(talk: TalkToMe, download: TalkToMeVo
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Downloading Voice", modifier = Modifier.weight(1f), style = MaterialType.bodyLarge, color = scheme.onSurface)
+                        Text("音声をダウンロード中", modifier = Modifier.weight(1f), style = MaterialType.bodyLarge, color = scheme.onSurface)
                         Text(percent, style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant)
                     }
                     Box(Modifier.fillMaxWidth().height(4.dp).clip(Corners.pill)) {
@@ -252,7 +252,7 @@ private fun SettingsGroupScope.downloadRows(talk: TalkToMe, download: TalkToMeVo
                     }
                 }
             }
-            item { SettingsButtonRow("Cancel Download") { talk.cancelDownload() } }
+            item { SettingsButtonRow("ダウンロードをキャンセル") { talk.cancelDownload() } }
         }
         is TalkToMeVoice.State.Failed -> {
             custom {
@@ -264,7 +264,7 @@ private fun SettingsGroupScope.downloadRows(talk: TalkToMe, download: TalkToMeVo
                     color = scheme.error,
                 )
             }
-            item { SettingsButtonRow("Try Again") { talk.startDownload() } }
+            item { SettingsButtonRow("再試行") { talk.startDownload() } }
         }
         is TalkToMeVoice.State.Ready -> Unit
     }

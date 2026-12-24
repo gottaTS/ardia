@@ -97,15 +97,15 @@ private object MiniPlayerSize {
 }
 
 private object MiniPlayerWords {
-    const val play = "Play"
-    const val pause = "Pause"
-    const val previous = "Previous"
-    const val next = "Next"
-    const val close = "Close Mini Player"
-    const val openHint = "go to its tab"
-    fun back(seconds: Int) = "Back $seconds seconds"
-    fun forward(seconds: Int) = "Forward $seconds seconds"
-    fun open(title: String) = "Now playing: $title"
+    const val play = "再生"
+    const val pause = "一時停止"
+    const val previous = "前へ"
+    const val next = "次へ"
+    const val close = "ミニプレーヤーを閉じる"
+    const val openHint = "タブに移動"
+    fun back(seconds: Int) = "${seconds} 秒戻る"
+    fun forward(seconds: Int) = "${seconds} 秒進む"
+    fun open(title: String) = "再生中: $title"
 }
 
 @Composable

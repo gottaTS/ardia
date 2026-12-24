@@ -187,7 +187,7 @@ private fun TabGroupRow(browser: Browser, group: TabGroup, shape: Shape, onRenam
                 }
                 .semantics {
                     contentDescription = "${group.name}, ${TabGroupWords.tabCount(group.tabIds.size)}"
-                    stateDescription = if (group.collapsed) "Collapsed" else "Expanded"
+                    stateDescription = if (group.collapsed) "折りたたみ中" else "展開中"
                 },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),

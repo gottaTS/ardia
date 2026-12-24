@@ -144,9 +144,9 @@ fun SyncedSpacesScreen(browser: Browser, onClose: () -> Unit) {
         if (tone != null) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tone.copy(alpha = 0.22f), scheme.surface))))
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
             Row(Modifier.fillMaxWidth().height(Bar.topAppBar).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                BarIconButton(ArdiaSymbols.arrowRight, "Close Spaces", onClose, flipped = true, tint = scheme.onSurface)
-                Text(profile?.name ?: "Spaces", modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() }, style = MaterialType.titleLarge, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BarIconButton(ArdiaSymbols.archivebox, "Archive", { browser.openArchive() })
+                BarIconButton(ArdiaSymbols.arrowRight, "スペースを閉じる", onClose, flipped = true, tint = scheme.onSurface)
+                Text(profile?.name ?: "スペース", modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() }, style = MaterialType.titleLarge, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BarIconButton(ArdiaSymbols.archivebox, "アーカイブ", { browser.openArchive() })
             }
             syncBanner(state)?.let { (text, needsAction) ->
                 Row(
@@ -156,7 +156,7 @@ fun SyncedSpacesScreen(browser: Browser, onClose: () -> Unit) {
                 ) {
                     Symbol(if (needsAction) ArdiaSymbols.exclamationmarkTriangleFill else ArdiaSymbols.globe, size = 18.dp, tint = scheme.onSurfaceVariant)
                     Text(text, modifier = Modifier.weight(1f), style = MaterialType.bodyMedium, color = scheme.onSurface)
-                    if (needsAction) OutlinedButton(onClick = openSettings) { Text("Fix") }
+                    if (needsAction) OutlinedButton(onClick = openSettings) { Text("修正") }
                 }
             }
             if (profile == null) {
@@ -188,9 +188,9 @@ private fun SpacesUnavailable(isOff: Boolean, onSync: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
         Symbol(ArdiaSymbols.macbookAndIphone, size = 48.dp, tint = scheme.onSurfaceVariant)
-        Text("Your Mac’s Spaces", style = MaterialType.titleLarge, color = scheme.onSurface, textAlign = TextAlign.Center)
-        Text(if (isOff) "Every tab, anywhere." else "Waiting for your Mac.", style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        FilledTonalButton(onClick = onSync) { Text("Sync") }
+        Text("Mac のスペース", style = MaterialType.titleLarge, color = scheme.onSurface, textAlign = TextAlign.Center)
+        Text(if (isOff) "どのタブも、どこからでも。" else "Mac からの同期を待っています。", style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        FilledTonalButton(onClick = onSync) { Text("同期") }
     }
 }
 
@@ -242,16 +242,16 @@ private fun SpacePage(browser: Browser, sync: AndroidSync?, profile: ViewProfile
         spaceOpenMemory[profile.syncId] = now.copy(expanded = now.expanded + deviceId)
     }
     fun open(url: String, title: String, pinnedKey: String?) {
-        if (openSynced(browser, url, title, profile.syncId, pinnedKey)) onOpened() else browser.notice("This link can’t open here")
+        if (openSynced(browser, url, title, profile.syncId, pinnedKey)) onOpened() else browser.notice("このリンクはここでは開けません")
     }
     val actions = LinkActions(
         open = ::open,
         openInBackground = { url, title, pinnedKey ->
-            if (openSynced(browser, url, title, profile.syncId, pinnedKey, select = false)) browser.notice("Opened in a new tab") else browser.notice("This link can’t open here")
+            if (openSynced(browser, url, title, profile.syncId, pinnedKey, select = false)) browser.notice("新しいタブで開きました") else browser.notice("このリンクはここでは開けません")
         },
         copy = { url ->
             copyLink(context, url)
-            browser.notice("Link Copied")
+            browser.notice("リンクをコピーしました")
         },
         share = { url, title -> runCatching { shareLink(context, url, title) } },
     )
@@ -279,7 +279,7 @@ private fun SpacePage(browser: Browser, sync: AndroidSync?, profile: ViewProfile
                     is SpaceRow.Folder -> DisclosureRow(row.title, row.depth, row.isOpen, ArdiaSymbols.folderFill, null) { toggle(row.key) }
                     is SpaceRow.Header -> SpaceHeader(row)
                     is SpaceRow.ShowAll -> TextButton(onClick = { showAll(row.deviceId) }, modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) {
-                        Text("Show All ${row.count}", style = MaterialType.labelLarge)
+                        Text("すべて表示 (${row.count})", style = MaterialType.labelLarge)
                     }
                     is SpaceRow.Empty -> SpaceEmpty(row.name)
                 }
@@ -298,11 +298,11 @@ private class LinkActions(
 @Composable
 private fun LinkMenu(expanded: Boolean, url: String, title: String, pinnedKey: String?, actions: LinkActions, onDismiss: () -> Unit) {
     ExpressiveMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        menuItem(text = { Text("Open") }, leadingIcon = { Symbol(ArdiaSymbols.arrowUpForward) }, onClick = { onDismiss(); actions.open(url, title, pinnedKey) })
-        menuItem(text = { Text("Open in New Tab") }, leadingIcon = { Symbol(ArdiaSymbols.plus) }, onClick = { onDismiss(); actions.openInBackground(url, title, pinnedKey) })
+        menuItem(text = { Text("開く") }, leadingIcon = { Symbol(ArdiaSymbols.arrowUpForward) }, onClick = { onDismiss(); actions.open(url, title, pinnedKey) })
+        menuItem(text = { Text("新しいタブで開く") }, leadingIcon = { Symbol(ArdiaSymbols.plus) }, onClick = { onDismiss(); actions.openInBackground(url, title, pinnedKey) })
         if (isWebUrl(url)) {
-            menuItem(text = { Text("Copy Link") }, leadingIcon = { Symbol(ArdiaSymbols.docOnDoc) }, onClick = { onDismiss(); actions.copy(url) })
-            menuItem(text = { Text("Share") }, leadingIcon = { Symbol(ArdiaSymbols.squareAndArrowUp) }, onClick = { onDismiss(); actions.share(url, title) })
+            menuItem(text = { Text("リンクをコピー") }, leadingIcon = { Symbol(ArdiaSymbols.docOnDoc) }, onClick = { onDismiss(); actions.copy(url) })
+            menuItem(text = { Text("共有") }, leadingIcon = { Symbol(ArdiaSymbols.squareAndArrowUp) }, onClick = { onDismiss(); actions.share(url, title) })
         }
     }
 }
@@ -341,7 +341,7 @@ private fun DisclosureRow(title: String, depth: Int, isOpen: Boolean, symbol: Im
             .combinedClickableCompat(onClick = onToggle)
             .heightIn(min = 48.dp)
             .padding(start = 16.dp + spaceIndent * depth, end = 16.dp)
-            .semantics { stateDescription = if (isOpen) "Expanded" else "Collapsed" },
+            .semantics { stateDescription = if (isOpen) "展開中" else "折りたたみ中" },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -369,8 +369,8 @@ private fun SpaceEmpty(name: String) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(top = 96.dp, start = 32.dp, end = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Symbol(ArdiaSymbols.squareStack, size = 40.dp, tint = scheme.onSurfaceVariant)
-        Text("Nothing Here Yet", style = MaterialType.titleMedium, color = scheme.onSurface, textAlign = TextAlign.Center)
-        Text("Pinned and open tabs from $name show up here.", style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text("まだ項目がありません", style = MaterialType.titleMedium, color = scheme.onSurface, textAlign = TextAlign.Center)
+        Text("$name のピン留めタブと開いているタブがここに表示されます。", style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
@@ -407,7 +407,7 @@ private fun PinnedTile(tile: ViewPinnedTile, modifier: Modifier, menu: String?, 
                     onClick = { if (folder != null) onMenu(key) else actions.open(tab.url, title, tab.key) },
                     onLongClick = { onMenu(key) },
                 )
-                .semantics(mergeDescendants = true) { contentDescription = if (folder != null) "$title, folder, ${folder.size} tabs" else title },
+                .semantics(mergeDescendants = true) { contentDescription = if (folder != null) "$title、フォルダ、${folder.size} 個のタブ" else title },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {

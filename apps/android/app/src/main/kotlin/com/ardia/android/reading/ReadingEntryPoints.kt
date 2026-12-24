@@ -100,9 +100,9 @@ fun BrowseForMeRow(query: String, isPrivate: Boolean, onBrowse: () -> Unit, modi
     ) {
         Symbol(ArdiaSymbols.sparkles, tint = scheme.onSecondaryContainer)
         Column(Modifier.weight(1f)) {
-            Text("Browse for Me", style = MaterialType.bodyLarge, color = scheme.onSecondaryContainer)
+            Text("代わりにブラウズ", style = MaterialType.bodyLarge, color = scheme.onSecondaryContainer)
             Text(
-                if (isPrivate) "Reads the web for “$typed” and stays on this phone" else "Reads the web for “$typed” and writes an answer",
+                if (isPrivate) "「$typed」をウェブで調べてこの端末内にとどめます" else "「$typed」をウェブで調べて回答を作成します",
                 style = MaterialType.bodyMedium,
                 color = scheme.onSecondaryContainer.copy(alpha = 0.8f),
                 maxLines = 1,

@@ -60,8 +60,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 enum class HomeBehavior(val wire: String, val label: String) {
-    StartPage("start", "Start Page"),
-    NewTab("newTab", "New Tab"),
+    StartPage("start", "スタートページ"),
+    NewTab("newTab", "新しいタブ"),
     ;
 
     companion object {
@@ -168,9 +168,9 @@ fun StartShelf(browser: Browser, preferences: StartPreferences, profile: ViewPro
     val bookmarks = rememberShelfLinks(browser, preferences.bookmarks, LibrarySection.Bookmarks, syncedBookmarks)
     val history = rememberShelfLinks(browser, preferences.history, LibrarySection.History)
     val sections = listOf(
-        Triple("Reading List", LibrarySection.ReadingList, reading),
-        Triple("Bookmarks", LibrarySection.Bookmarks, bookmarks),
-        Triple("Recent History", LibrarySection.History, history),
+        Triple("リーディングリスト", LibrarySection.ReadingList, reading),
+        Triple("ブックマーク", LibrarySection.Bookmarks, bookmarks),
+        Triple("最近の履歴", LibrarySection.History, history),
     ).filter { it.third.isNotEmpty() }
     val scope = rememberCoroutineScope()
     if (sections.isEmpty()) return
@@ -180,7 +180,7 @@ fun StartShelf(browser: Browser, preferences: StartPreferences, profile: ViewPro
                 if (!link.synced) {
                     browser.openTab(link.url, TabOrigin.LINK, isPrivate = false)
                 } else if (!openSynced(browser, link.url, link.title, profile?.syncId)) {
-                    browser.notice("This link can’t open here")
+                    browser.notice("このリンクはここでは開けません")
                 }
                 if (section == LibrarySection.ReadingList) scope.launch { ReadingListActions.setRead(browser.store, link.url, true) }
             }
@@ -221,7 +221,7 @@ private fun ShelfSection(title: String, links: List<StartLink>, plate: Color, in
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.large), verticalAlignment = Alignment.CenterVertically) {
             Text(title, modifier = Modifier.weight(1f), style = MaterialType.titleSmall, color = ink)
             Text(
-                "See All",
+                "すべて表示",
                 modifier = Modifier.clip(Corners.pill).clickable(role = Role.Button, onClick = onSeeAll).padding(horizontal = Spacing.tight, vertical = Spacing.hairline),
                 style = MaterialType.labelLarge,
                 color = ink.copy(alpha = SECONDARY_INK),
@@ -260,13 +260,13 @@ fun StartCustomizeButton(plate: Color, ink: Color, modifier: Modifier = Modifier
             .clip(Corners.pill)
             .background(plate)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Customize Start Page" }
+            .semantics { contentDescription = "スタートページをカスタマイズ" }
             .padding(horizontal = Spacing.small, vertical = Spacing.tight),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.hairline),
     ) {
         Symbol(ArdiaSymbols.paintpaletteFill, size = Bar.pillIcon, tint = ink)
-        Text("Customize", style = MaterialType.labelLarge, color = ink)
+        Text("カスタマイズ", style = MaterialType.labelLarge, color = ink)
     }
 }
 
@@ -279,23 +279,23 @@ fun StartCustomizeSheet(store: StartPreferencesStore, onAirTraffic: () -> Unit, 
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = Spacing.large),
         ) {
-            Text("Customize Start Page", modifier = Modifier.padding(horizontal = Spacing.large, vertical = Spacing.tight), style = MaterialType.titleLarge, color = scheme.onSurface)
-            SheetHeading("Sections")
-            ToggleRow("Reading List", preferences.readingList) { on -> store.update { it.copy(readingList = on) } }
-            ToggleRow("Bookmarks", preferences.bookmarks) { on -> store.update { it.copy(bookmarks = on) } }
-            ToggleRow("Recent History", preferences.history) { on -> store.update { it.copy(history = on) } }
-            SheetHeading("Home Opens")
+            Text("スタートページをカスタマイズ", modifier = Modifier.padding(horizontal = Spacing.large, vertical = Spacing.tight), style = MaterialType.titleLarge, color = scheme.onSurface)
+            SheetHeading("セクション")
+            ToggleRow("リーディングリスト", preferences.readingList) { on -> store.update { it.copy(readingList = on) } }
+            ToggleRow("ブックマーク", preferences.bookmarks) { on -> store.update { it.copy(bookmarks = on) } }
+            ToggleRow("最近の履歴", preferences.history) { on -> store.update { it.copy(history = on) } }
+            SheetHeading("ホームで開く画面")
             ChipRow(HomeBehavior.entries.map { it.label to (preferences.home == it) }) { index -> store.update { it.copy(home = HomeBehavior.entries[index]) } }
-            SheetHeading("Backdrop")
+            SheetHeading("背景")
             BackdropRow(preferences.backdropPreset) { preset -> store.update { it.copy(backdrop = preset?.key) } }
-            SheetHeading("Links From Other Apps")
+            SheetHeading("他のアプリからのリンク")
             Row(
                 Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onAirTraffic).padding(horizontal = Spacing.large, vertical = Spacing.small),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Air Traffic Control", style = MaterialType.bodyLarge, color = scheme.onSurface)
-                    Text("Route links to a Space or Incognito", style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant)
+                    Text("リンク振り分け", style = MaterialType.bodyLarge, color = scheme.onSurface)
+                    Text("リンクを開くスペースやシークレットタブを指定", style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant)
                 }
                 Symbol(ArdiaSymbols.chevronRight, tint = scheme.onSurfaceVariant)
             }
@@ -336,7 +336,7 @@ private fun ChipRow(options: List<Pair<String, Boolean>>, onPick: (Int) -> Unit)
 @Composable
 private fun BackdropRow(selected: ProfileLook.Preset?, onPick: (ProfileLook.Preset?) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
-        ChipRow(listOf("Space Theme" to (selected == null), "Palette" to (selected != null))) { index ->
+        ChipRow(listOf("スペースのテーマ" to (selected == null), "パレット" to (selected != null))) { index ->
             onPick(if (index == 0) null else selected ?: ProfileLook.Preset.entries.first())
         }
         if (selected != null) {

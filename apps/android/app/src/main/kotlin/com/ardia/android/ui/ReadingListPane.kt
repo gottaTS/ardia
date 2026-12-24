@@ -40,7 +40,7 @@ import com.ardia.mobile.TabOrigin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-enum class ReadingFilter(val label: String) { Unread("Unread"), All("All") }
+enum class ReadingFilter(val label: String) { Unread("未読"), All("すべて") }
 
 data class ReadingShelf(val items: List<ReadingItem>) {
     val unreadCount: Int get() = items.count { it.readMs == null }
@@ -85,7 +85,7 @@ object ReadingListActions {
     fun open(browser: Browser, scope: CoroutineScope, item: ReadingItem, select: Boolean = true) {
         if (select) browser.closeLibrary()
         browser.openTab(item.url, TabOrigin.LINK, isPrivate = false, select = select)
-        if (!select) browser.notice("Opened in a new tab")
+        if (!select) browser.notice("新しいタブで開きました")
         if (item.readMs == null) scope.launch { setRead(browser.store, item.url, true) }
     }
 }
@@ -114,7 +114,7 @@ fun ReadingListPane(browser: Browser, query: String) {
     val remove = { item: ReadingItem ->
         shelf = current.without(item.url)
         scope.launch {
-            if (ReadingListActions.remove(browser.store, item.url)) browser.notice("Removed from Reading List")
+            if (ReadingListActions.remove(browser.store, item.url)) browser.notice("リーディングリストから削除しました")
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -124,8 +124,8 @@ fun ReadingListPane(browser: Browser, query: String) {
             when {
                 failed && shelf == null -> EmptyState(
                     ArdiaSymbols.exclamationmarkTriangleFill,
-                    "Couldn’t Load Reading List",
-                    action = { FilledTonalButton(onClick = { attempt++ }) { Text("Try Again") } },
+                    "リーディングリストを読み込めませんでした",
+                    action = { FilledTonalButton(onClick = { attempt++ }) { Text("再試行") } },
                 )
                 shelf == null -> Unit
                 shown.isEmpty() -> ReadingEmpty(filter, query, current)
@@ -175,17 +175,17 @@ private fun ReadingReloadFailed(onRetry: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.small),
     ) {
         Symbol(ArdiaSymbols.exclamationmarkTriangleFill, size = Bar.pillIcon, tint = scheme.onSurfaceVariant)
-        Text("Couldn’t refresh your Reading List.", modifier = Modifier.weight(1f), style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant)
-        TextButton(onClick = onRetry) { Text("Try Again") }
+        Text("リーディングリストを更新できませんでした。", modifier = Modifier.weight(1f), style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant)
+        TextButton(onClick = onRetry) { Text("再試行") }
     }
 }
 
 @Composable
 private fun ReadingEmpty(filter: ReadingFilter, query: String, shelf: ReadingShelf) {
     when {
-        query.isNotBlank() -> EmptyState(ArdiaSymbols.magnifyingglass, "No Results", "Nothing in your Reading List matches “${query.trim()}”.")
-        filter == ReadingFilter.Unread && shelf.items.isNotEmpty() -> EmptyState(ArdiaSymbols.checkmarkCircleFill, "All Caught Up", "You’ve read everything you saved.")
-        else -> EmptyState(ArdiaSymbols.eyeglasses, "Your Reading List Is Empty", "Save pages to read later from a page’s menu.")
+        query.isNotBlank() -> EmptyState(ArdiaSymbols.magnifyingglass, "結果が見つかりません", "「${query.trim()}」に一致する項目はリーディングリストにありません。")
+        filter == ReadingFilter.Unread && shelf.items.isNotEmpty() -> EmptyState(ArdiaSymbols.checkmarkCircleFill, "すべて既読です", "保存したページをすべて読み終えました。")
+        else -> EmptyState(ArdiaSymbols.eyeglasses, "リーディングリストは空です", "ページメニューからあとで読むページを保存できます。")
     }
 }
 
@@ -206,29 +206,29 @@ private fun ReadingRow(
         ListItemRow(
             leading = { Favicon(null, item.url, Spacing.large) },
             headline = item.title.ifBlank { item.url },
-            supporting = listOfNotNull(shownHost(item.url), if (unread) null else "Read").joinToString(" · "),
+            supporting = listOfNotNull(shownHost(item.url), if (unread) null else "既読").joinToString(" · "),
             trailing = dayTitle(item.addedMs),
             onClick = onOpen,
             onLongClick = { onMenu(true) },
             trailingContent = {
                 BarIconButton(
                     if (unread) ArdiaSymbols.checkmarkCircleFill else ArdiaSymbols.arrowUturnBackward,
-                    if (unread) "Mark as Read" else "Mark as Unread",
+                    if (unread) "既読にする" else "未読にする",
                     onToggleRead,
                     tint = if (unread) scheme.primary else scheme.onSurfaceVariant,
                 )
             },
         )
         ExpressiveMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) {
-            menuItem(text = { Text("Open in New Tab") }, leadingIcon = { Symbol(ArdiaSymbols.plus) }, onClick = { onMenu(false); onOpenBehind() })
+            menuItem(text = { Text("新しいタブで開く") }, leadingIcon = { Symbol(ArdiaSymbols.plus) }, onClick = { onMenu(false); onOpenBehind() })
             menuItem(
-                text = { Text(if (unread) "Mark as Read" else "Mark as Unread") },
+                text = { Text(if (unread) "既読にする" else "未読にする") },
                 leadingIcon = { Symbol(if (unread) ArdiaSymbols.checkmark else ArdiaSymbols.arrowUturnBackward) },
                 onClick = { onMenu(false); onToggleRead() },
             )
-            menuItem(text = { Text("Copy Link") }, leadingIcon = { Symbol(ArdiaSymbols.docOnDoc) }, onClick = { onMenu(false); onCopy() })
+            menuItem(text = { Text("リンクをコピー") }, leadingIcon = { Symbol(ArdiaSymbols.docOnDoc) }, onClick = { onMenu(false); onCopy() })
             menuItem(
-                text = { Text("Remove", color = scheme.error) },
+                text = { Text("削除", color = scheme.error) },
                 leadingIcon = { Symbol(ArdiaSymbols.trash, tint = scheme.error) },
                 onClick = { onMenu(false); onRemove() },
             )

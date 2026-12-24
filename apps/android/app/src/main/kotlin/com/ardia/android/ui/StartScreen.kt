@@ -136,9 +136,9 @@ fun StartScreen(browser: Browser, searchProgress: State<Float>) {
     }
     val lookOf = { space: ViewProfile? -> backdropLook ?: space?.let { spaceLook(colorChoice, it) } ?: appLook }
     val leading = when {
-        hasTabs -> StartLeading(StartGlyphs.tabs, "Tabs", browser::showDeck)
-        syncState?.isEnabled == true -> StartLeading(StartGlyphs.laptop, "Spaces") { spacesOpen = true }
-        else -> StartLeading(StartGlyphs.archive, "Archive", browser::openArchive)
+        hasTabs -> StartLeading(StartGlyphs.tabs, "タブ", browser::showDeck)
+        syncState?.isEnabled == true -> StartLeading(StartGlyphs.laptop, "スペース") { spacesOpen = true }
+        else -> StartLeading(StartGlyphs.archive, "アーカイブ", browser::openArchive)
     }
     BoxWithConstraints(Modifier.fillMaxSize().testTag("startPage")) {
         val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -274,11 +274,11 @@ private fun SpacePager(
         modifier = Modifier
             .fillMaxSize()
             .semantics {
-                contentDescription = "Space ${index + 1} of ${spaces.size}"
+                contentDescription = "スペース ${index + 1} / ${spaces.size}"
                 stateDescription = spaces.getOrNull(index)?.name.orEmpty()
                 customActions = listOf(
-                    CustomAccessibilityAction("Next Space") { step(1) },
-                    CustomAccessibilityAction("Previous Space") { step(-1) },
+                    CustomAccessibilityAction("次のスペース") { step(1) },
+                    CustomAccessibilityAction("前のスペース") { step(-1) },
                 )
             },
         key = { spaces[it].syncId },
@@ -340,31 +340,31 @@ private fun StartButtons(
                         indication = null,
                         enabled = !searching,
                         role = Role.Button,
-                        onLongClickLabel = "More Options",
+                        onLongClickLabel = "その他のオプション",
                         onLongClick = { menu = true },
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
                             browser.newTab()
                         },
                     )
-                    .semantics { contentDescription = if (incognito) "New Incognito Tab" else "New Tab" },
+                    .semantics { contentDescription = if (incognito) "新しいシークレットタブ" else "新しいタブ" },
                 contentAlignment = Alignment.Center,
             ) {
                 Symbol(StartGlyphs.add, size = StartLayout.plusGlyph, tint = ink, modifier = Modifier.startPress(pressed))
             }
             ExpressiveMenu(expanded = menu && !searching, onDismissRequest = { menu = false }, containerColor = plusMenuFill()) {
                 if (incognito) {
-                    menuItem(text = { Text("New Tab") }, leadingIcon = { Symbol(ArdiaSymbols.plus) }, onClick = { menu = false; browser.newRegularTab() })
-                    menuItem(text = { Text("New Incognito Tab") }, leadingIcon = { Symbol(ArdiaSymbols.eyes) }, onClick = { menu = false; browser.newTab() })
+                    menuItem(text = { Text("新しいタブ") }, leadingIcon = { Symbol(ArdiaSymbols.plus) }, onClick = { menu = false; browser.newRegularTab() })
+                    menuItem(text = { Text("新しいシークレットタブ") }, leadingIcon = { Symbol(ArdiaSymbols.eyes) }, onClick = { menu = false; browser.newTab() })
                 } else {
-                    menuItem(text = { Text("New Incognito Tab") }, leadingIcon = { Symbol(ArdiaSymbols.eyes) }, onClick = { menu = false; browser.newIncognitoTab() })
+                    menuItem(text = { Text("新しいシークレットタブ") }, leadingIcon = { Symbol(ArdiaSymbols.eyes) }, onClick = { menu = false; browser.newIncognitoTab() })
                 }
                 if (canReopen) {
-                    menuItem(text = { Text("Reopen Closed Tab") }, leadingIcon = { Symbol(ArdiaSymbols.arrowUturnBackward) }, onClick = { menu = false; browser.reopenLastClosed() })
+                    menuItem(text = { Text("閉じたタブを開き直す") }, leadingIcon = { Symbol(ArdiaSymbols.arrowUturnBackward) }, onClick = { menu = false; browser.reopenLastClosed() })
                 }
             }
         }
-        StartCircle(StartGlyphs.settings, "Settings", plate, ink, enabled = !searching, dot = rememberUpdateDot()) {
+        StartCircle(StartGlyphs.settings, "設定", plate, ink, enabled = !searching, dot = rememberUpdateDot()) {
             haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
             browser.openSettings()
         }

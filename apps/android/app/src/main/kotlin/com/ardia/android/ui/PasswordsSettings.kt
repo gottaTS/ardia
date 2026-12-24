@@ -35,32 +35,31 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal object PasswordsWords {
-    const val title = "Passwords"
-    const val autofill = "Fill Passwords from Your Desktop"
-    const val fillFooter = "Only in Ardia, including private tabs. Requires biometrics or your screen lock."
-    const val offerToSave = "Offer to Save Passwords"
-    const val offerToSaveFooter = "Saved passwords sync to your desktop. No prompts in private tabs."
-    const val clearNeverSaved = "Clear Never-Saved Sites"
-    const val syncOffTitle = "Sync Is Off"
-    const val syncOffDetail = "Turn on Sync to fill passwords saved on your desktop in Ardia’s tabs."
-    const val setUpSync = "Set Up Sync"
-    const val syncUnavailableDetail = "Passwords come from your desktop through Sync, which isn’t available in this build."
-    const val unsupportedTitle = "Passwords Unavailable"
-    const val unsupportedDetail = "Filling passwords from your desktop isn’t supported on this phone."
-    const val unreadDetail = "Password settings aren’t available yet. If this continues, reopen Passwords to try again."
-    const val leftTitle = "Passwords Are Still on This Phone"
-    const val leftFooter = "Ardia couldn’t remove your desktop’s passwords from this phone. Removing them also turns off filling passwords from your desktop."
-    const val leftAction = "Remove Passwords"
-    const val leftOnPhone = "Passwords are still on this phone. Remove them below."
-    const val saveFailed = "Ardia couldn’t save this setting, so filling is still off. Try again."
-    const val offNotSaved = "Ardia couldn’t save this setting. Passwords stay off, and Ardia keeps trying to save it."
-    const val needsScreenLock = "Set a screen lock on this phone to fill passwords."
-    const val lockUnavailable = "Your fingerprint and screen lock can’t be checked right now. Try again later."
+    const val title = "パスワード"
+    const val autofill = "デスクトップのパスワードを自動入力"
+    const val fillFooter = "Ardia 内（シークレットタブを含む）でのみ使用されます。生体認証または画面ロックが必要です。"
+    const val offerToSave = "パスワードの保存を提案"
+    const val offerToSaveFooter = "保存したパスワードはデスクトップに同期されます。シークレットタブでは提案しません。"
+    const val clearNeverSaved = "保存しないサイトを消去"
+    const val syncOffTitle = "同期がオフです"
+    const val syncOffDetail = "同期をオンにすると、デスクトップに保存したパスワードを Ardia のタブで自動入力できます。"
+    const val setUpSync = "同期をセットアップ"
+    const val syncUnavailableDetail = "パスワードは同期を通じてデスクトップから取得しますが、このビルドでは同期を利用できません。"
+    const val unsupportedTitle = "パスワードを利用できません"
+    const val unsupportedDetail = "この端末ではデスクトップからのパスワード自動入力に対応していません。"
+    const val unreadDetail = "パスワード設定をまだ読み込めていません。続く場合は、パスワード画面を開き直してください。"
+    const val leftTitle = "パスワードがこの端末に残っています"
+    const val leftFooter = "デスクトップのパスワードをこの端末から削除できませんでした。削除するとデスクトップからの自動入力もオフになります。"
+    const val leftAction = "パスワードを削除"
+    const val leftOnPhone = "パスワードがこの端末に残っています。下から削除してください。"
+    const val saveFailed = "設定を保存できなかったため、自動入力はオフのままです。もう一度お試しください。"
+    const val offNotSaved = "設定を保存できませんでした。パスワードはオフのままで、保存を再試行しています。"
+    const val needsScreenLock = "パスワードを自動入力するには、この端末で画面ロックを設定してください。"
+    const val lockUnavailable = "現在、指紋認証と画面ロックを確認できません。あとでもう一度お試しください。"
 
     fun neverSaved(count: Int): String = when (count) {
         0 -> ""
-        1 -> "1 site is never offered."
-        else -> "%,d sites are never offered.".format(java.util.Locale.US, count)
+        else -> "%,d 件のサイトでは保存を提案しません。".format(java.util.Locale.US, count)
     }
 }
 

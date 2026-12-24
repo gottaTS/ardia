@@ -187,7 +187,7 @@ fun PageBar(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(bounded = false, radius = 20.dp),
                     )
-                    .semantics { contentDescription = "Tabs, ${model.tabCount} ${if (model.tabCount == 1) "tab" else "tabs"}" },
+                    .semantics { contentDescription = "タブ、${model.tabCount} 件" },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -209,11 +209,11 @@ fun PageBar(
                     })
                 }
                 if (recentTabs.isNotEmpty()) nextGroup()
-                menuItem(text = { Text(if (model.isPrivate) "New Incognito Tab" else "New Tab") }, leadingIcon = { Symbol(ArdiaSymbols.plus) }, onClick = {
+                menuItem(text = { Text(if (model.isPrivate) "新しいシークレットタブ" else "新しいタブ") }, leadingIcon = { Symbol(ArdiaSymbols.plus) }, onClick = {
                     tabsMenu = false
                     onNewTab()
                 })
-                menuItem(text = { Text("Close Tab") }, leadingIcon = { Symbol(ArdiaSymbols.xmark) }, onClick = {
+                menuItem(text = { Text("タブを閉じる") }, leadingIcon = { Symbol(ArdiaSymbols.xmark) }, onClick = {
                     tabsMenu = false
                     onCloseTab()
                 })
@@ -257,7 +257,7 @@ fun PageBar(
                         onMenu()
                     },
                 )
-                .semantics { contentDescription = "Address, ${model.host}" },
+                .semantics { contentDescription = "アドレス、${model.host}" },
         ) {
             LoadWash(model.progress, model.loading, Modifier.matchParentSize())
             Row(
@@ -274,12 +274,12 @@ fun PageBar(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                BarIconButton(ArdiaSymbols.ellipsis, "Page Menu", onMenu, size = Bar.fieldIcon, modifier = Modifier.rotate(90f), width = 40.dp)
+                BarIconButton(ArdiaSymbols.ellipsis, "ページメニュー", onMenu, size = Bar.fieldIcon, modifier = Modifier.rotate(90f), width = 40.dp)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BarIconButton(ArdiaSymbols.chevronLeft, "Back", onBack, enabled = model.canGoBack, width = if (model.canGoForward) 40.dp else Bar.touchTarget)
-            if (model.canGoForward) BarIconButton(ArdiaSymbols.chevronRight, "Forward", onForward, width = 40.dp)
+            BarIconButton(ArdiaSymbols.chevronLeft, "戻る", onBack, enabled = model.canGoBack, width = if (model.canGoForward) 40.dp else Bar.touchTarget)
+            if (model.canGoForward) BarIconButton(ArdiaSymbols.chevronRight, "進む", onForward, width = 40.dp)
         }
     }
 }
@@ -319,7 +319,7 @@ fun BarPill(
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     onMenu()
                 })
-                .semantics { contentDescription = "Show Toolbar, ${model.host}" },
+                .semantics { contentDescription = "ツールバーを表示、${model.host}" },
         ) {
             LoadWash(model.progress, model.loading, Modifier.matchParentSize())
             Row(
@@ -434,13 +434,13 @@ fun DeckBar(
                             incognitoMenu = true
                         }) else null,
                     )
-                    .semantics { contentDescription = "Incognito, ${if (incognito) "On" else "Off"}" },
+                    .semantics { contentDescription = "シークレット、${if (incognito) "オン" else "オフ"}" },
                 contentAlignment = Alignment.Center,
             ) {
                 IncognitoMark(Bar.icon, if (incognito) scheme.primary else scheme.onSurfaceVariant, closed = incognito)
             }
             ExpressiveMenu(expanded = incognitoMenu, onDismissRequest = { incognitoMenu = false }) {
-                menuItem(text = { Text("Close Incognito Tabs", color = scheme.error) }, leadingIcon = { Symbol(ArdiaSymbols.xmark, tint = scheme.error) }, onClick = {
+                menuItem(text = { Text("シークレットタブを閉じる", color = scheme.error) }, leadingIcon = { Symbol(ArdiaSymbols.xmark, tint = scheme.error) }, onClick = {
                     incognitoMenu = false
                     onCloseIncognito()
                 })
@@ -458,7 +458,7 @@ fun DeckBar(
         ) {
             Symbol(ArdiaSymbols.magnifyingglass, tint = scheme.onSurfaceVariant)
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) Text("Search Tabs", style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1)
+                if (query.isEmpty()) Text("タブを検索", style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1)
                 BasicTextField(
                     value = query,
                     onValueChange = onQuery,
@@ -467,10 +467,10 @@ fun DeckBar(
                     cursorBrush = SolidColor(scheme.secondary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { }),
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search Tabs" },
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "タブを検索" },
                 )
             }
-            if (query.isNotEmpty()) BarIconButton(ArdiaSymbols.xmark, "Clear Text", { onQuery("") }, width = 40.dp)
+            if (query.isNotEmpty()) BarIconButton(ArdiaSymbols.xmark, "テキストをクリア", { onQuery("") }, width = 40.dp)
         }
         Box {
             Box(
@@ -483,7 +483,7 @@ fun DeckBar(
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         plusMenu = true
                     })
-                    .semantics { contentDescription = if (incognito) "New Incognito Tab" else "New Tab" },
+                    .semantics { contentDescription = if (incognito) "新しいシークレットタブ" else "新しいタブ" },
                 contentAlignment = Alignment.Center,
             ) {
                 Symbol(ArdiaSymbols.plus, tint = scheme.onSurfaceVariant)
@@ -494,12 +494,12 @@ fun DeckBar(
                 containerColor = plusMenuFill(),
             ) {
                 if (incognito) {
-                    menuItem(text = { Text("New Tab") }, leadingIcon = { Symbol(ArdiaSymbols.plus) }, onClick = { plusMenu = false; onNewTab() })
+                    menuItem(text = { Text("新しいタブ") }, leadingIcon = { Symbol(ArdiaSymbols.plus) }, onClick = { plusMenu = false; onNewTab() })
                 } else {
-                    menuItem(text = { Text("New Incognito Tab") }, leadingIcon = { Symbol(ArdiaSymbols.eyes) }, onClick = { plusMenu = false; onNewIncognitoTab() })
+                    menuItem(text = { Text("新しいシークレットタブ") }, leadingIcon = { Symbol(ArdiaSymbols.eyes) }, onClick = { plusMenu = false; onNewIncognitoTab() })
                 }
-                if (canReopen && !incognito) menuItem(text = { Text("Reopen Closed Tab") }, leadingIcon = { Symbol(ArdiaSymbols.arrowUturnBackward) }, onClick = { plusMenu = false; onReopen() })
-                menuItem(text = { Text(if (incognito) "Close All Incognito Tabs" else "Close All Tabs", color = scheme.error) }, leadingIcon = { Symbol(ArdiaSymbols.xmark, tint = scheme.error) }, onClick = { plusMenu = false; onCloseAll() })
+                if (canReopen && !incognito) menuItem(text = { Text("閉じたタブを開き直す") }, leadingIcon = { Symbol(ArdiaSymbols.arrowUturnBackward) }, onClick = { plusMenu = false; onReopen() })
+                menuItem(text = { Text(if (incognito) "すべてのシークレットタブを閉じる" else "すべてのタブを閉じる", color = scheme.error) }, leadingIcon = { Symbol(ArdiaSymbols.xmark, tint = scheme.error) }, onClick = { plusMenu = false; onCloseAll() })
             }
         }
     }

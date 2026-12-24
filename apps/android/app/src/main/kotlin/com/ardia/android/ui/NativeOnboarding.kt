@@ -200,13 +200,13 @@ private object OnboardingMotion {
 }
 
 private object OnboardingWords {
-    const val syncOffer = "Your Mac’s tabs, right here. End-to-end encrypted."
-    const val syncConnected = "Your Mac’s tabs are here, end-to-end encrypted."
-    const val connect = "Connect to Your Mac"
-    const val sharingToggle = "Share anonymous usage stats"
-    const val sharingNote = "Off unless you turn it on. Change it any time in Settings."
-    const val setDefault = "Set as Default Browser"
-    const val openDefaultApps = "Open Default Apps"
+    const val syncOffer = "Mac のタブを、いつでも手元に。エンドツーエンド暗号化で同期します。"
+    const val syncConnected = "Mac のタブとエンドツーエンド暗号化で同期されています。"
+    const val connect = "Mac に接続"
+    const val sharingToggle = "匿名の利用統計を共有"
+    const val sharingNote = "初期状態ではオフです。設定からいつでも変更できます。"
+    const val setDefault = "デフォルトのブラウザに設定"
+    const val openDefaultApps = "デフォルトアプリを開く"
 }
 
 private data class ListToggle(val checked: Boolean, val onChange: (Boolean) -> Unit)
@@ -525,12 +525,12 @@ private fun ColumnScope.Welcome(reduced: Boolean, advance: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(OnboardingLayout.wordsGap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Heading(AnnotatedString("Meet your new favorite browser"), MaterialType.headlineMedium)
-        Text("Get what you want twice as fast.", modifier = Modifier.fillMaxWidth(), style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Heading(AnnotatedString("新しいお気に入りのブラウザへ"), MaterialType.headlineMedium)
+        Text("欲しい情報に、もっとすばやくアクセス。", modifier = Modifier.fillMaxWidth(), style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
     Spacer(Modifier.weight(1f))
     Actions(top = OnboardingLayout.welcomeActionsTop, modifier = Modifier.graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) }) {
-        PrimaryAction("Get Started", advance)
+        PrimaryAction("はじめる", advance)
     }
 }
 
@@ -539,17 +539,17 @@ private fun ColumnScope.Blocking(browser: Browser, advance: () -> Unit) {
     val values by browser.store.settingValues.collectAsState()
     fun on(key: SettingKey) = (values[key] as? SettingValue.Bool)?.v1 ?: true
     val rows = listOf(
-        "Block Ads" to SettingKey.BLOCKING_ADS,
-        "Block Trackers" to SettingKey.BLOCKING_TRACKERS,
-        "Block Cookie Banners" to SettingKey.BLOCKING_COOKIE_BANNERS,
+        "広告をブロック" to SettingKey.BLOCKING_ADS,
+        "トラッカーをブロック" to SettingKey.BLOCKING_TRACKERS,
+        "Cookie バナーをブロック" to SettingKey.BLOCKING_COOKIE_BANNERS,
     ).map { (title, key) -> ListRow(title, ListToggle(on(key)) { browser.store.setFlag(key, it) }) }
     Page(
-        title = accented("Never see another ", "ad", "."),
-        subtitle = "Trackers and cookie banners too.",
+        title = accented("もう", "広告", "は見せない。"),
+        subtitle = "トラッカーや Cookie バナーもブロックします。",
         hero = ArdiaSymbols.handRaisedFill,
         illustration = { OnboardingList(rows) },
     ) {
-        PrimaryAction("Continue", advance)
+        PrimaryAction("続ける", advance)
     }
 }
 
@@ -608,11 +608,11 @@ private fun ColumnScope.DefaultBrowser(advance: () -> Unit) {
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OnboardingLayout.browserWordsGap), horizontalAlignment = Alignment.CenterHorizontally) {
                 Heading(
-                    AnnotatedString(if (status.isDefault) "Ardia is your default browser" else "Make Ardia your default browser"),
+                    AnnotatedString(if (status.isDefault) "Ardia はデフォルトのブラウザです" else "Ardia をデフォルトのブラウザに設定"),
                     TextStyle(fontSize = 28.sp, lineHeight = 34.sp),
                 )
                 Text(
-                    if (status.isDefault) "Links from other apps open in Ardia." else "Open links from other apps in Ardia.",
+                    if (status.isDefault) "他のアプリから開いたリンクは Ardia で表示されます。" else "他のアプリから開いたリンクを Ardia で表示します。",
                     modifier = Modifier.fillMaxWidth(),
                     style = TextStyle(fontSize = 17.sp, lineHeight = 22.sp),
                     color = scheme.onSurfaceVariant,
@@ -620,15 +620,15 @@ private fun ColumnScope.DefaultBrowser(advance: () -> Unit) {
                 )
             }
             if (action != null) {
-                val second = if (status.canAsk) "Select Ardia" else "Choose Browser app"
-                OnboardingList(listOf(ListRow("1. Tap “$action”"), ListRow("2. $second")))
+                val second = if (status.canAsk) "Ardia を選択" else "ブラウザアプリを選択"
+                OnboardingList(listOf(ListRow("1.「$action」をタップ"), ListRow("2. $second")))
             }
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OnboardingLayout.actionsGap)) {
                 if (action != null) {
                     PrimaryAction(action, ask)
-                    SecondaryAction("Maybe Later", advance)
+                    SecondaryAction("あとで", advance)
                 } else {
-                    PrimaryAction("Continue", advance)
+                    PrimaryAction("続ける", advance)
                 }
             }
         }
@@ -682,7 +682,7 @@ private fun ColumnScope.SyncStep(sync: AndroidSync?, advance: () -> Unit, connec
     val state = syncStateOf(sync)
     val connected = state?.isEnabled == true
     Page(
-        title = accented("Every tab, ", "anywhere", "."),
+        title = accented("どのタブも、", "どこからでも", "。"),
         subtitle = if (connected) OnboardingWords.syncConnected else OnboardingWords.syncOffer,
         illustration = {
             Box(Modifier.graphicsLayer { scaleX = OnboardingLayout.sketchScale; scaleY = OnboardingLayout.sketchScale }) {
@@ -691,10 +691,10 @@ private fun ColumnScope.SyncStep(sync: AndroidSync?, advance: () -> Unit, connec
         },
     ) {
         if (connected) {
-            PrimaryAction("Continue", advance)
+            PrimaryAction("続ける", advance)
         } else {
             PrimaryAction(OnboardingWords.connect, connect)
-            SecondaryAction("Not Now", advance)
+            SecondaryAction("今はしない", advance)
         }
     }
 }
@@ -925,7 +925,7 @@ private fun ConnectSheet(sync: AndroidSync, visible: Boolean, reduced: Boolean, 
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
             ) {
                 Row(Modifier.fillMaxWidth().height(Bar.topAppBar).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BarIconButton(ArdiaSymbols.xmark, "Close", close, tint = scheme.onSurface)
+                    BarIconButton(ArdiaSymbols.xmark, "閉じる", close, tint = scheme.onSurface)
                 }
                 Text(
                     OnboardingWords.connect,
@@ -947,10 +947,10 @@ private fun ColumnScope.AllSet(browser: Browser, finish: () -> Unit) {
     val values by browser.store.settingValues.collectAsState()
     val interval = (values[SettingKey.AUTO_ARCHIVE_INTERVAL] as? SettingValue.Text)?.v1 ?: "never"
     val sharing = (values[SettingKey.TELEMETRY_SHARING] as? SettingValue.Text)?.v1 == "on"
-    val tips = listOf("Tap + to search.", "Flick a tab up to close it.", "Swipe a page to go back.", archiveTip(interval))
+    val tips = listOf("＋をタップして検索", "タブを上にフリックして閉じる", "ページをスワイプして戻る", archiveTip(interval))
     Page(
-        title = AnnotatedString("You’re all set!"),
-        subtitle = "Happy browsing.",
+        title = AnnotatedString("準備完了です！"),
+        subtitle = "快適なブラウジングを。",
         illustration = { OnboardingList(tips.map { ListRow(it) }) },
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OnboardingLayout.actionsGap)) {
@@ -963,19 +963,19 @@ private fun ColumnScope.AllSet(browser: Browser, finish: () -> Unit) {
                 textAlign = TextAlign.Center,
             )
         }
-        PrimaryAction("Start Browsing", finish)
+        PrimaryAction("ブラウジングを開始", finish)
     }
 }
 
 private fun archiveTip(interval: String): String {
     val title = when (interval) {
-        "oneHour" -> "after 1 hour"
-        "fourHours" -> "after 4 hours"
-        "twelveHours" -> "after 12 hours"
-        "day" -> "after 1 day"
-        "threeDays" -> "after 3 days"
-        "week" -> "after 7 days"
+        "oneHour" -> "1 時間後"
+        "fourHours" -> "4 時間後"
+        "twelveHours" -> "12 時間後"
+        "day" -> "1 日後"
+        "threeDays" -> "3 日後"
+        "week" -> "7 日後"
         else -> null
     }
-    return if (title == null) "Old tabs stay open until you close them." else "Old tabs archive $title."
+    return if (title == null) "古いタブは閉じるまで開いたままになります。" else "古いタブは $title に自動でアーカイブされます。"
 }

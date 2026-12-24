@@ -19,13 +19,13 @@ import androidx.compose.ui.unit.dp
 import com.ardia.browser.Page
 
 object UntrustedCertificateWords {
-    const val SHOW_DETAILS = "Show Details"
-    const val CLOSE = "Close"
-    const val CANCEL = "Cancel"
-    const val VISIT = "Visit Website"
-    const val VISIT_TITLE = "Visit This Website?"
-    const val DETAILS = "Ardia warns you when a website has a certificate that isn’t valid. This may happen if the website is misconfigured or an attacker has compromised your connection."
-    const val VISIT_MESSAGE = "Its connection isn’t private, so information you send or see there could be read or changed by others."
+    const val SHOW_DETAILS = "詳細を表示"
+    const val CLOSE = "閉じる"
+    const val CANCEL = "キャンセル"
+    const val VISIT = "ウェブサイトを表示"
+    const val VISIT_TITLE = "このウェブサイトを表示しますか？"
+    const val DETAILS = "証明書の有効性に問題があるウェブサイトにアクセスしようとすると、Ardia が警告を表示します。サイトの設定ミスや、接続が第三者によって侵害されている可能性があります。"
+    const val VISIT_MESSAGE = "この接続は保護されていないため、送受信する情報や閲覧する内容が第三者に読み取られたり改ざんされたりする恐れがあります。"
 }
 
 class DismissedCertificates(private val kept: MutableState<List<String>>) {

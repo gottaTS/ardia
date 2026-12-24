@@ -295,7 +295,7 @@ fun SearchSheet(browser: Browser, session: SearchSession, progress: Animatable<F
                 if (incognito && typed.isBlank() && searchScope == null) {
                     Row(Modifier.padding(horizontal = 28.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         IncognitoMark(48.dp, scheme.onSurfaceVariant, closed = true)
-                        Text("You’re browsing Incognito", style = MaterialType.titleMedium, color = scheme.onSurfaceVariant)
+                        Text("シークレットモードで閲覧中です", style = MaterialType.titleMedium, color = scheme.onSurfaceVariant)
                     }
                 }
                 val clip = clipboardText
@@ -418,7 +418,7 @@ fun SearchSheet(browser: Browser, session: SearchSession, progress: Animatable<F
                                         else -> false
                                     }
                                 }
-                                .semantics { contentDescription = "Address" },
+                                .semantics { contentDescription = "アドレス" },
                         )
                     }
                     if (field.text.isNotEmpty() || searchScope != null) {
@@ -524,7 +524,7 @@ private fun RefineSuggestion(label: String, onRefine: () -> Unit) {
     CompositionLocalProvider(LocalContentColor provides SemanticColors.current.icon) {
         ArdiaIconButton(
             icon = MaterialSymbols.resolve(ArdiaSymbols.arrowUpForward),
-            contentDescription = "Use $label",
+            contentDescription = "$label を使用",
             onClick = onRefine,
             modifier = Modifier.scale(-1f, 1f),
         )

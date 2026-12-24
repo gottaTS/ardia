@@ -61,8 +61,8 @@ internal fun SitePermissionPrompt(request: PageRequest, permission: SitePermissi
                     null -> runCatching { android.launch(SitePermissionGate.needed(permission)) }.onFailure { request.dismiss() }
                     else -> request.answer(answer)
                 }
-            }) { Text("Allow") }
+            }) { Text("許可") }
         },
-        dismissButton = { TextButton(onClick = request::dismiss) { Text("Don’t Allow") } },
+        dismissButton = { TextButton(onClick = request::dismiss) { Text("許可しない") } },
     )
 }

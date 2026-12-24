@@ -20,13 +20,13 @@ import java.net.URI
 import java.util.Locale
 
 data class DownloadSummary(val fileName: String, val host: String, val size: String?) {
-    val detail: String get() = listOfNotNull("From $host", size).joinToString(" · ")
+    val detail: String get() = listOfNotNull("${host} から", size).joinToString(" · ")
 }
 
 object DownloadWords {
     const val LONGEST_NAME = 120
     const val FALLBACK_NAME = "download"
-    const val UNKNOWN_HOST = "this page"
+    const val UNKNOWN_HOST = "このページ"
     private const val LONGEST_EXTENSION = 10
     private val units = listOf("kB", "MB", "GB", "TB")
 
@@ -81,7 +81,7 @@ fun DownloadConfirmHost(browser: Browser) {
     DownloadConfirmDialog(
         summary = DownloadWords.summary(download),
         onDownload = {
-            if (browser.downloads.pending.value === download && !browser.downloads.confirm(download)) browser.notice("Couldn’t start the download")
+            if (browser.downloads.pending.value === download && !browser.downloads.confirm(download)) browser.notice("ダウンロードを開始できませんでした")
         },
         onCancel = { browser.downloads.decline(download) },
     )
@@ -94,14 +94,14 @@ fun DownloadConfirmDialog(summary: DownloadSummary, onDownload: () -> Unit, onCa
         onDismissRequest = onCancel,
         shape = Corners.panel,
         icon = { Symbol(ArdiaSymbols.arrowDownCircleFill, tint = scheme.primary) },
-        title = { Text("Download File?", style = MaterialType.titleLarge) },
+        title = { Text("ファイルをダウンロードしますか？", style = MaterialType.titleLarge) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.hairline)) {
                 Text(summary.fileName, style = MaterialType.titleSmall, color = scheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(summary.detail, style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
-        confirmButton = { TextButton(onClick = onDownload) { Text("Download") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onDownload) { Text("ダウンロード") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("キャンセル") } },
     )
 }

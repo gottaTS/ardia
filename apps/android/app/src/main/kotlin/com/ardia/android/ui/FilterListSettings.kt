@@ -54,94 +54,94 @@ import com.ardia.design.Corners
 internal data class ListFacts(val text: String, val isWarning: Boolean)
 
 internal object FilterListWords {
-    const val title = "Filter Lists"
-    const val updateNow = "Update Now"
-    const val updatingLists = "Updating Lists…"
-    const val checkedWeekly = "Checked weekly."
-    const val addList = "Add a List…"
-    const val addTitle = "Add a List"
-    const val add = "Add"
-    const val addressLabel = "List Address"
+    const val title = "フィルターリスト"
+    const val updateNow = "今すぐ更新"
+    const val updatingLists = "リストを更新中…"
+    const val checkedWeekly = "毎週確認されます。"
+    const val addList = "リストを追加…"
+    const val addTitle = "リストを追加"
+    const val add = "追加"
+    const val addressLabel = "リストの URL"
     const val addressPlaceholder = "https://example.com/filters.txt"
-    const val addressFooter = "Adblock Plus or uBlock Origin format."
-    const val myFilters = "My Filters"
-    const val restore = "Restore Defaults…"
-    const val restoreTitle = "Restore Default Filter Lists?"
-    const val restoreAction = "Restore Defaults"
-    const val useList = "Use This List"
-    const val onByDefault = "On by default in uBlock Origin."
-    const val couldNotUpdate = "This list couldn’t be updated."
-    const val tryAgain = "Try Again"
-    const val unsupported = "Some rules need features Ardia can’t run."
-    const val source = "Source"
-    const val visitWebsite = "Visit the List’s Website"
-    const val remove = "Remove List…"
-    const val removeTitle = "Remove This List?"
-    const val removeMessage = "You can add it again later."
-    const val removeAction = "Remove List"
-    const val removed = "This list was removed."
-    const val apply = "Apply"
-    const val revert = "Revert"
+    const val addressFooter = "Adblock Plus または uBlock Origin 形式。"
+    const val myFilters = "マイフィルター"
+    const val restore = "デフォルトに戻す…"
+    const val restoreTitle = "フィルターリストをデフォルトに戻しますか？"
+    const val restoreAction = "デフォルトに戻す"
+    const val useList = "このリストを使用"
+    const val onByDefault = "uBlock Origin でデフォルトで有効です。"
+    const val couldNotUpdate = "このリストを更新できませんでした。"
+    const val tryAgain = "再試行"
+    const val unsupported = "一部のルールは Ardia が対応していない機能が必要です。"
+    const val source = "ソース"
+    const val visitWebsite = "リストのウェブサイトを開く"
+    const val remove = "リストを削除…"
+    const val removeTitle = "このリストを削除しますか？"
+    const val removeMessage = "あとから再度追加できます。"
+    const val removeAction = "リストを削除"
+    const val removed = "このリストは削除されました。"
+    const val apply = "適用"
+    const val revert = "元に戻す"
     const val myFiltersPlaceholder = "||ads.example.com^\nexample.com##.newsletter-popup"
-    const val myFiltersHelp = "||site.com^ blocks a site. site.com##.ad hides part of a page. Lines that start with ! are notes."
-    const val filterSyntax = "Filter Syntax"
+    const val myFiltersHelp = "||site.com^ でサイトをブロックします。site.com##.ad でページの一部を非表示にします。! で始まる行はコメントです。"
+    const val filterSyntax = "フィルター構文"
     const val filterSyntaxUrl = "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
-    const val cancel = "Cancel"
+    const val cancel = "キャンセル"
 
     private fun count(value: Int): String = NumberFormat.getIntegerInstance().format(value)
 
     private fun plural(value: Int, one: String, many: String): String = "${count(value)} ${if (value == 1) one else many}"
 
-    fun rules(value: Int): String = plural(value, "rule", "rules")
+    fun rules(value: Int): String = "${count(value)} 件のルール"
 
-    fun lists(value: Int): String = plural(value, "list", "lists")
+    fun lists(value: Int): String = "${count(value)} 件のリスト"
 
     fun updated(at: Long?, now: Long, relative: (Long, Long) -> String): String = when {
-        at == null -> "Not updated yet"
-        now - at < 60_000 -> "Updated just now"
-        else -> "Updated ${relative(at, now)}"
+        at == null -> "未更新"
+        now - at < 60_000 -> "たった今更新"
+        else -> "最終更新: ${relative(at, now)}"
     }
 
     fun listsStatus(state: FilterListsState, updating: Boolean, now: Long, relative: (Long, Long) -> String): String = when {
-        updating -> "Updating…"
-        state.isOffline -> "Offline · ${updated(state.lastUpdated, now, relative)}"
+        updating -> "更新中…"
+        state.isOffline -> "オフライン · ${updated(state.lastUpdated, now, relative)}"
         else -> updated(state.lastUpdated, now, relative)
     }
 
     fun facts(list: FilterListInfo, now: Long, relative: (Long, Long) -> String): ListFacts = when (list.state) {
-        FilterListState.Downloading -> ListFacts("Downloading…", false)
-        FilterListState.Compiling -> ListFacts("Compiling…", false)
-        is FilterListState.Failed -> ListFacts("Couldn’t update", true)
-        FilterListState.TooLarge -> ListFacts("Too large for Ardia to use", true)
-        FilterListState.Offline -> ListFacts("${rules(list.ruleCount)} · Waiting for a connection", false)
+        FilterListState.Downloading -> ListFacts("ダウンロード中…", false)
+        FilterListState.Compiling -> ListFacts("コンパイル中…", false)
+        is FilterListState.Failed -> ListFacts("更新できませんでした", true)
+        FilterListState.TooLarge -> ListFacts("サイズが大きすぎるため使用できません", true)
+        FilterListState.Offline -> ListFacts("${rules(list.ruleCount)} · 接続待ち", false)
         FilterListState.Ready ->
-            if (!list.isEnabled && list.updatedAt == null) ListFacts("Downloads when you turn it on", false)
+            if (!list.isEnabled && list.updatedAt == null) ListFacts("オンにするとダウンロードされます", false)
             else ListFacts("${rules(list.ruleCount)} · ${updated(list.updatedAt, now, relative)}", false)
     }
 
     fun status(list: FilterListInfo): String = when (list.state) {
-        FilterListState.Downloading -> "Downloading…"
-        FilterListState.Compiling -> "Compiling…"
-        is FilterListState.Failed -> "Couldn’t Update"
-        FilterListState.TooLarge -> "Too Large"
-        FilterListState.Offline -> "Offline"
-        FilterListState.Ready -> if (list.isEnabled) "On" else "Off"
+        FilterListState.Downloading -> "ダウンロード中…"
+        FilterListState.Compiling -> "コンパイル中…"
+        is FilterListState.Failed -> "更新失敗"
+        FilterListState.TooLarge -> "サイズ超過"
+        FilterListState.Offline -> "オフライン"
+        FilterListState.Ready -> if (list.isEnabled) "オン" else "オフ"
     }
 
     fun isBusy(list: FilterListInfo): Boolean = list.state == FilterListState.Downloading || list.state == FilterListState.Compiling
 
     fun restoreMessage(customLists: Int): String {
-        if (customLists <= 0) return "uBlock Origin’s default lists turn back on and the rest turn off."
-        return "uBlock Origin’s default lists turn back on, the rest turn off, and ${plural(customLists, "list", "lists")} you added will be removed."
+        if (customLists <= 0) return "uBlock Origin のデフォルトリストが再び有効になり、それ以外はオフになります。"
+        return "uBlock Origin のデフォルトリストが再び有効になり、それ以外はオフになります。追加した ${count(customLists)} 件のリストは削除されます。"
     }
 
-    fun myFiltersValue(ruleCount: Int): String = if (ruleCount == 0) "None" else rules(ruleCount)
+    fun myFiltersValue(ruleCount: Int): String = if (ruleCount == 0) "なし" else rules(ruleCount)
 
     fun myFiltersSummary(ruleCount: Int, skippedCount: Int, isTooLarge: Boolean, hasChanges: Boolean): String = when {
-        hasChanges -> "Changes aren’t applied yet"
-        isTooLarge -> "Too large for Ardia to use"
-        ruleCount == 0 && skippedCount == 0 -> "No rules yet"
-        skippedCount > 0 -> "${rules(ruleCount)} · ${count(skippedCount)} skipped"
+        hasChanges -> "変更はまだ適用されていません"
+        isTooLarge -> "サイズが大きすぎるため使用できません"
+        ruleCount == 0 && skippedCount == 0 -> "ルールはまだありません"
+        skippedCount > 0 -> "${rules(ruleCount)} · ${count(skippedCount)} 件スキップ"
         else -> rules(ruleCount)
     }
 }
@@ -270,15 +270,15 @@ internal fun FilterListPane(browser: Browser, id: String?, done: () -> Unit) {
     }
     SettingsGroup(footer = if (list.skippedCount > 0) FilterListWords.unsupported else null) {
         val numbers = NumberFormat.getIntegerInstance()
-        item { SettingsNavRow("Status", value = FilterListWords.status(list)) }
+        item { SettingsNavRow("状態", value = FilterListWords.status(list)) }
         item {
             SettingsNavRow(
-                "Last Updated",
-                value = list.updatedAt?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "Never",
+                "最終更新",
+                value = list.updatedAt?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "未更新",
             )
         }
-        item { SettingsNavRow("Rules", value = numbers.format(list.ruleCount)) }
-        item { SettingsNavRow("Skipped", value = numbers.format(list.skippedCount)) }
+        item { SettingsNavRow("ルール数", value = numbers.format(list.ruleCount)) }
+        item { SettingsNavRow("スキップ", value = numbers.format(list.skippedCount)) }
     }
     val sourceUrl = list.sourceUrl
     val supportUrl = list.supportUrl

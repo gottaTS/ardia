@@ -18,32 +18,27 @@ import com.ardia.phone.SiteCapability
 import com.ardia.phone.SiteGrant
 
 internal object SitePermissionWords {
-    const val header = "Permissions"
-    const val footer = "Sites you allowed to use your camera, microphone or location. Incognito tabs forget what you allow when they close."
-    const val revokeAll = "Revoke All"
-    const val cancel = "Cancel"
+    const val header = "権限"
+    const val footer = "カメラ・マイク・位置情報の使用を許可したサイトです。シークレットタブで許可した内容はタブを閉じると消去されます。"
+    const val revokeAll = "すべて取り消す"
+    const val cancel = "キャンセル"
 
     fun name(capability: SiteCapability): String = when (capability) {
-        SiteCapability.Camera -> "Camera"
-        SiteCapability.Microphone -> "Microphone"
-        SiteCapability.Location -> "Location"
+        SiteCapability.Camera -> "カメラ"
+        SiteCapability.Microphone -> "マイク"
+        SiteCapability.Location -> "位置情報"
     }
 
     fun summary(capabilities: Collection<SiteCapability>): String {
         val names = capabilities.sortedBy { it.ordinal }.map(::name)
-        return when (names.size) {
-            0 -> ""
-            1 -> names[0]
-            2 -> "${names[0]} and ${names[1]}"
-            else -> "${names.dropLast(1).joinToString(", ")}, and ${names.last()}"
-        }
+        return names.joinToString("・")
     }
 
-    fun allowed(capabilities: Collection<SiteCapability>): String = "Allowed: ${summary(capabilities)}"
+    fun allowed(capabilities: Collection<SiteCapability>): String = "許可済み: ${summary(capabilities)}"
 
-    fun revoke(capabilities: Collection<SiteCapability>): String = if (capabilities.size > 1) revokeAll else "Revoke ${summary(capabilities)}"
+    fun revoke(capabilities: Collection<SiteCapability>): String = if (capabilities.size > 1) revokeAll else "${summary(capabilities)}を取り消す"
 
-    fun revokeOne(capability: SiteCapability): String = "Revoke ${name(capability)}"
+    fun revokeOne(capability: SiteCapability): String = "${name(capability)}を取り消す"
 }
 
 @Composable

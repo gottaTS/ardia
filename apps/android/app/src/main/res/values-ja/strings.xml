@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ardia 日本語版</string>
+
+    <string name="shortcut_search">検索</string>
+    <string name="shortcut_voice_search">音声検索</string>
+    <string name="shortcut_incognito">新しいシークレットタブ</string>
+    <string name="shortcut_incognito_short">シークレット</string>
+    <string name="shortcut_mac_tabs">同期されたタブを開く</string>
+    <string name="shortcut_mac_tabs_short">同期タブ</string>
+
+    <string name="tile_search">検索</string>
+    <string name="tile_search_description">Ardia で検索を開始します。</string>
+    <string name="tile_voice_search">音声検索</string>
+    <string name="tile_incognito">シークレットタブ</string>
+
+    <string name="process_text_search">Ardia で検索</string>
+
+    <string name="widget_search">検索</string>
+    <string name="widget_search_label">Ardia 検索</string>
+    <string name="widget_mac_tabs_label">Ardia（Mac のタブ）</string>
+    <string name="widget_search_or_enter_address">検索またはアドレスを入力</string>
+    <string name="widget_voice_search">音声検索</string>
+    <string name="widget_search_description">すばやく検索を開始します。</string>
+    <string name="widget_mac_tabs_name">Mac のタブ</string>
+    <string name="widget_mac_tabs_description">Mac の Ardia で開いているタブです。</string>
+    <string name="widget_mac_tabs_sync_title">Mac と同期</string>
+    <string name="widget_mac_tabs_sync_message">Mac の Ardia で開いているタブを表示します。</string>
+    <string name="widget_mac_tabs_empty_title">Mac で開いているタブはありません</string>
+    <string name="widget_mac_tabs_empty_message">Mac の Ardia で開いたタブがここに表示されます。</string>
+
+    <string name="share_label">Ardia</string>
+    <string name="share_open_in_ardia">Ardia で開く</string>
+    <string name="share_search_in_ardia">Ardia で検索</string>
+    <string name="share_send_to_your_mac">Mac に送信</string>
+    <string name="share_send_to_your_devices">デバイスに送信</string>
+    <string name="share_sync_hint">Mac にページを送信するには、Ardia の設定で「Mac と同期」をオンにしてください。</string>
+    <string name="share_nothing">Ardia と共有できるウェブページやテキストがありません。</string>
+    <string name="share_space">スペース: %1$s</string>
+    <string name="share_close">閉じる</string>
+    <string name="share_sent_to">%1$s に送信しました</string>
+    <string name="share_could_not_send">%1$s に送信できませんでした</string>
+    <string name="share_could_not_open">Ardia を開けませんでした。ホーム画面から開いてこのページを表示してください。</string>
+</resources>

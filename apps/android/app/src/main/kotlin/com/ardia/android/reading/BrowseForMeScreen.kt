@@ -59,14 +59,14 @@ fun BrowseForMeScreen(session: BrowseForMe, reading: Reading) {
     Box(Modifier.fillMaxSize().background(scheme.surface)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
             Row(Modifier.fillMaxWidth().height(Bar.topAppBar).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                BarIconButton(ArdiaSymbols.xmark, "Close Browse for Me", reading::closeResearch, tint = scheme.onSurface)
+                BarIconButton(ArdiaSymbols.xmark, "Browse for Me を閉じる", reading::closeResearch, tint = scheme.onSurface)
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Symbol(ArdiaSymbols.sparkles, size = 20.dp, tint = scheme.primary)
-                    Text(if (session.isPrivate) "Browse for Me · Incognito" else "Browse for Me", style = MaterialType.titleMedium, color = scheme.onSurface, maxLines = 1)
+                    Text(if (session.isPrivate) "Browse for Me · シークレット" else "Browse for Me", style = MaterialType.titleMedium, color = scheme.onSurface, maxLines = 1)
                 }
                 if (session.isFinished && session.answer.isNotBlank()) {
-                    BarIconButton(ArdiaSymbols.docOnDoc, "Copy Answer", { copyText(context, "Answer", session.shareText()) })
-                    BarIconButton(ArdiaSymbols.squareAndArrowUp, "Share Answer", { shareText(context, session.shareText(), session.query) })
+                    BarIconButton(ArdiaSymbols.docOnDoc, "回答をコピー", { copyText(context, "回答", session.shareText()) })
+                    BarIconButton(ArdiaSymbols.squareAndArrowUp, "回答を共有", { shareText(context, session.shareText(), session.query) })
                 }
             }
             Column(
@@ -83,29 +83,29 @@ fun BrowseForMeScreen(session: BrowseForMe, reading: Reading) {
                 if (session.sources.isNotEmpty() || session.links.isNotEmpty()) Sources(session, reading)
                 Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (phase) {
-                        BrowseForMe.Phase.Searching -> Working("Searching the web…")
-                        is BrowseForMe.Phase.Reading -> Working(if (phase.total == 0) "Reading pages…" else "Reading pages · ${phase.done} of ${phase.total}")
+                        BrowseForMe.Phase.Searching -> Working("ウェブを検索中…")
+                        is BrowseForMe.Phase.Reading -> Working(if (phase.total == 0) "ページを読み込み中…" else "ページを読み込み中 · ${phase.done} / ${phase.total}")
                         BrowseForMe.Phase.Writing -> {
-                            if (session.answer.isBlank()) Working(if (session.usesCloud) "Writing with ChatGPT…" else "Writing on this phone…") else Answer(session, reading)
-                            TextButton(onClick = session::stopEarly) { Text("Stop") }
+                            if (session.answer.isBlank()) Working(if (session.usesCloud) "ChatGPT で作成中…" else "この端末で作成中…") else Answer(session, reading)
+                            TextButton(onClick = session::stopEarly) { Text("停止") }
                         }
                         BrowseForMe.Phase.Done -> Answer(session, reading)
                         is BrowseForMe.Phase.NeedsChatGPT -> {
-                            Text("This phone can’t write answers yet.", style = MaterialType.titleMedium, color = scheme.onSurface)
-                            Text(listOfNotNull(phase.note, "Browse for Me writes with Gemini Nano on phones that have it, or with your ChatGPT plan once it’s connected.").joinToString(" "), style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant)
+                            Text("この端末ではまだ回答を作成できません。", style = MaterialType.titleMedium, color = scheme.onSurface)
+                            Text(listOfNotNull(phase.note, "Browse for Me は、対応端末では Gemini Nano を使用し、それ以外の場合は連携した ChatGPT プランを使用して回答を作成します。").joinToString(" "), style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant)
                             ConnectChatGPTButton(session, reading)
-                            FilledTonalButton(onClick = session::retry) { Text("Try Again") }
+                            FilledTonalButton(onClick = session::retry) { Text("再試行") }
                         }
                         is BrowseForMe.Phase.Failed -> {
                             Text(phase.message, style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant)
-                            FilledTonalButton(onClick = session::retry) { Text("Try Again") }
+                            FilledTonalButton(onClick = session::retry) { Text("再試行") }
                         }
                     }
                 }
                 if (session.canUseChatGPTOnPrivate) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = session::useChatGPTOnPrivate) { Text("Use ChatGPT") }
-                        Text("This search stayed on your phone because it’s Incognito. Use ChatGPT sends the pages’ text and your question to ChatGPT on your plan.", style = MaterialType.bodySmall, color = scheme.onSurfaceVariant)
+                        TextButton(onClick = session::useChatGPTOnPrivate) { Text("ChatGPT を使う") }
+                        Text("シークレットモードのため、この検索は端末内で処理されました。「ChatGPT を使う」を押すと、ページのテキストと質問がお使いのプランの ChatGPT に送信されます。", style = MaterialType.bodySmall, color = scheme.onSurfaceVariant)
                     }
                 }
             }
@@ -133,7 +133,7 @@ private fun ConnectChatGPTButton(session: BrowseForMe, reading: Reading) {
             val activity = context.findActivity() ?: return@FilledTonalButton
             reading.connectChatGPT(activity) { connected -> if (connected && !session.isPrivate) session.rewrite() }
         },
-    ) { Text(if (state.isSigningIn) "Waiting for ChatGPT…" else "Continue with ChatGPT") }
+    ) { Text(if (state.isSigningIn) "ChatGPT の応答を待っています…" else "ChatGPT で続ける") }
     state.problem?.let { Text(it, style = MaterialType.bodySmall, color = scheme.error) }
     Text(ChatGPTCopy.NEEDS_PLAN, style = MaterialType.bodySmall, color = scheme.onSurfaceVariant)
 }
@@ -144,12 +144,12 @@ private fun Answer(session: BrowseForMe, reading: Reading) {
     AnswerBlocks(session.answer, onCite = { number -> session.source(number)?.let { reading.openCited(session, it.url) } })
     if (session.isFinished) {
         val by = when (session.writer) {
-            BrowseForMe.Writer.ChatGPT -> "Written by ChatGPT on your plan from these pages."
-            BrowseForMe.Writer.OnDevice -> "Written on this phone by ${reading.model.name}. Check the pages for anything important."
-            BrowseForMe.Writer.Excerpts -> "Quoted from these pages, nothing rewritten."
+            BrowseForMe.Writer.ChatGPT -> "これらのページをもとに、お使いのプランの ChatGPT が作成しました。"
+            BrowseForMe.Writer.OnDevice -> "この端末の ${reading.model.name} が作成しました。重要な情報は元ページでご確認ください。"
+            BrowseForMe.Writer.Excerpts -> "これらのページからの抜粋です（書き換えなし）。"
             null -> null
         }
-        val stopped = if (session.stoppedEarly) "You stopped this answer early." else null
+        val stopped = if (session.stoppedEarly) "回答の生成を途中で停止しました。" else null
         listOfNotNull(session.note, by, stopped).distinct().forEach { Text(it, style = MaterialType.bodySmall, color = scheme.onSurfaceVariant) }
     }
 }

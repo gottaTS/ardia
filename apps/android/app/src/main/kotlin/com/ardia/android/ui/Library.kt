@@ -87,10 +87,10 @@ import com.ardia.design.Corners
 import com.ardia.design.Radius
 
 private val sectionNames = mapOf(
-    LibrarySection.History to "History",
-    LibrarySection.Bookmarks to "Bookmarks",
-    LibrarySection.ReadingList to "Reading List",
-    LibrarySection.Downloads to "Downloads",
+    LibrarySection.History to "履歴",
+    LibrarySection.Bookmarks to "ブックマーク",
+    LibrarySection.ReadingList to "リーディングリスト",
+    LibrarySection.Downloads to "ダウンロード",
 )
 
 fun dayTitle(dayStartMs: Long, now: Long = System.currentTimeMillis()): String {
@@ -98,8 +98,8 @@ fun dayTitle(dayStartMs: Long, now: Long = System.currentTimeMillis()): String {
     val day = localDayStart(dayStartMs)
     val daysAgo = Math.round((today - day) / DateUtils.DAY_IN_MILLIS.toDouble())
     return when {
-        daysAgo <= 0L -> "Today"
-        daysAgo == 1L -> "Yesterday"
+        daysAgo <= 0L -> "今日"
+        daysAgo == 1L -> "昨日"
         daysAgo < 7L -> java.text.SimpleDateFormat("EEEE", java.util.Locale.getDefault()).format(Date(day))
         else -> DateFormat.getDateInstance(DateFormat.LONG).format(Date(day))
     }
@@ -138,7 +138,7 @@ fun LibraryScreen(browser: Browser, section: LibrarySection) {
             Row(Modifier.fillMaxWidth().height(Bar.topAppBar).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 BarIconButton(ArdiaSymbols.arrowRight, "Close Search", { searching = false; query = "" }, flipped = true, tint = scheme.onSurface)
                 Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text("Search ${sectionNames.getValue(section)}", style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant)
+                    if (query.isEmpty()) Text("${sectionNames.getValue(section)}を検索", style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant)
                     BasicTextField(query, { query = it }, singleLine = true, textStyle = MaterialType.bodyLarge.copy(color = scheme.onSurface), cursorBrush = SolidColor(scheme.primary), modifier = Modifier.fillMaxWidth().focusRequester(focus))
                 }
                 if (query.isNotEmpty()) BarIconButton(ArdiaSymbols.xmark, "Clear Text", { query = "" })
@@ -154,9 +154,9 @@ fun LibraryScreen(browser: Browser, section: LibrarySection) {
                 if (section == LibrarySection.Downloads) {
                     Box {
                         var menu by remember { mutableStateOf(false) }
-                        BarIconButton(ArdiaSymbols.ellipsis, "More", { menu = true })
+                        BarIconButton(ArdiaSymbols.ellipsis, "その他", { menu = true })
                         ExpressiveMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            menuItem(text = { Text("Delete All", color = scheme.error) }, leadingIcon = { Symbol(ArdiaSymbols.trash, tint = scheme.error) }, onClick = { menu = false; confirmDeleteAll = true })
+                            menuItem(text = { Text("すべて削除", color = scheme.error) }, leadingIcon = { Symbol(ArdiaSymbols.trash, tint = scheme.error) }, onClick = { menu = false; confirmDeleteAll = true })
                         }
                     }
                 }
@@ -359,7 +359,7 @@ private fun LoadFailedRow(message: String, onRetry: () -> Unit) {
     ) {
         Symbol(ArdiaSymbols.exclamationmarkTriangleFill, size = 18.dp, tint = scheme.onSurfaceVariant)
         Text(message, modifier = Modifier.weight(1f), style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant)
-        TextButton(onClick = onRetry) { Text("Try Again") }
+        TextButton(onClick = onRetry) { Text("再試行") }
     }
 }
 
@@ -408,8 +408,8 @@ private fun HistoryList(browser: Browser, query: String) {
     }
     if (days.isEmpty()) {
         when {
-            failed -> EmptyState(ArdiaSymbols.exclamationmarkTriangleFill, "Couldn’t Load History", action = { FilledTonalButton(onClick = retry) { Text("Try Again") } })
-            done -> EmptyState(ArdiaSymbols.clockArrowCirclepath, if (query.isBlank()) "No History" else "No Results", if (query.isBlank()) "Pages you visit show up here." else "Nothing matches “${query.trim()}”.")
+            failed -> EmptyState(ArdiaSymbols.exclamationmarkTriangleFill, "履歴を読み込めませんでした", action = { FilledTonalButton(onClick = retry) { Text("再試行") } })
+            done -> EmptyState(ArdiaSymbols.clockArrowCirclepath, if (query.isBlank()) "履歴はありません" else "結果が見つかりません", if (query.isBlank()) "閲覧したページがここに表示されます。" else "「${query.trim()}」に一致する項目はありません。")
         }
         return
     }
@@ -433,23 +433,23 @@ private fun HistoryList(browser: Browser, query: String) {
                         onLongClick = { menu = entry.key },
                     )
                     ExpressiveMenu(expanded = menu == entry.key, onDismissRequest = { menu = null }) {
-                        menuItem(text = { Text("Open in New Tab") }, leadingIcon = { Symbol(ArdiaSymbols.plus) }, onClick = {
+                        menuItem(text = { Text("新しいタブで開く") }, leadingIcon = { Symbol(ArdiaSymbols.plus) }, onClick = {
                             menu = null
                             if (isSynced) openSyncedLink(browser, profile, entry.url, entry.title, select = false) else {
                                 browser.openTab(entry.url, TabOrigin.TYPED, isPrivate = false, select = false)
-                                browser.notice("Opened in a new tab")
+                                browser.notice("新しいタブで開きました")
                             }
                         })
-                        menuItem(text = { Text("Copy Link") }, leadingIcon = { Symbol(ArdiaSymbols.docOnDoc) }, onClick = {
+                        menuItem(text = { Text("リンクをコピー") }, leadingIcon = { Symbol(ArdiaSymbols.docOnDoc) }, onClick = {
                             menu = null
                             copyLink(context, entry.url)
                         })
                         if (entry is HistoryEntry.Local) {
-                            menuItem(text = { Text("Delete", color = scheme.error) }, leadingIcon = { Symbol(ArdiaSymbols.trash, tint = scheme.error) }, onClick = {
+                            menuItem(text = { Text("削除", color = scheme.error) }, leadingIcon = { Symbol(ArdiaSymbols.trash, tint = scheme.error) }, onClick = {
                                 menu = null
                                 scope.launch { runCatching { browser.store.history.deleteVisits(listOf(entry.visit.id)) } }
                             })
-                            menuItem(text = { Text("Delete All Visits to This Site", color = scheme.error) }, leadingIcon = { Symbol(ArdiaSymbols.trash, tint = scheme.error) }, onClick = {
+                            menuItem(text = { Text("このサイトの閲覧履歴をすべて削除", color = scheme.error) }, leadingIcon = { Symbol(ArdiaSymbols.trash, tint = scheme.error) }, onClick = {
                                 menu = null
                                 scope.launch { runCatching { browser.store.history.deleteUrls(listOf(entry.url), HistoryScope.Everywhere) } }
                             })
@@ -527,8 +527,8 @@ private fun BookmarkList(browser: Browser, query: String, folder: BookmarkFolder
     if (rows.isEmpty()) {
         when {
             waiting -> Unit
-            loadFailed -> EmptyState(ArdiaSymbols.exclamationmarkTriangleFill, "Couldn’t Load Bookmarks", action = { FilledTonalButton(onClick = retry) { Text("Try Again") } })
-            else -> EmptyState(ArdiaSymbols.star, if (query.isNotBlank()) "No Results" else if (folder != null) "Empty Folder" else "No Bookmarks", if (query.isBlank() && folder == null) "Pages you bookmark show up here." else null)
+            loadFailed -> EmptyState(ArdiaSymbols.exclamationmarkTriangleFill, "ブックマークを読み込めませんでした", action = { FilledTonalButton(onClick = retry) { Text("再試行") } })
+            else -> EmptyState(ArdiaSymbols.star, if (query.isNotBlank()) "結果が見つかりません" else if (folder != null) "空のフォルダ" else "ブックマークはありません", if (query.isBlank() && folder == null) "ブックマークしたページがここに表示されます。" else null)
         }
         return
     }
@@ -604,16 +604,16 @@ private fun DownloadList(browser: Browser, confirmDeleteAll: Boolean, onConfirme
     if (confirmDeleteAll) {
         AlertDialog(
             onDismissRequest = onConfirmed,
-            title = { Text("Delete All Downloads?") },
-            text = { Text("They’re removed from this list. Files stay in your Downloads folder.") },
+            title = { Text("すべてのダウンロード履歴を削除しますか？") },
+            text = { Text("この一覧から削除されます。ファイル自体はダウンロードフォルダに残ります。") },
             confirmButton = {
                 TextButton(onClick = {
                     onConfirmed()
                     val ids = records.orEmpty().map { it.id }
                     scope.launch { runCatching { browser.store.downloads.remove(ids) } }
-                }) { Text("Delete All", color = scheme.error) }
+                }) { Text("すべて削除", color = scheme.error) }
             },
-            dismissButton = { TextButton(onClick = onConfirmed) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = onConfirmed) { Text("キャンセル") } },
         )
     }
     val finished = records.orEmpty().filter { it.state != DownloadState.RUNNING }
@@ -650,7 +650,7 @@ private fun DownloadList(browser: Browser, confirmDeleteAll: Boolean, onConfirme
                         FilledTonalButton(onClick = {
                             browser.openTab(record.sourceUrl, TabOrigin.TYPED, isPrivate = false, select = false)
                             scope.launch { runCatching { browser.store.downloads.remove(listOf(record.id)) } }
-                        }) { Text("Retry") }
+                        }) { Text("再試行") }
                     },
                 )
             }
@@ -704,20 +704,20 @@ fun ArchiveScreen(browser: Browser) {
     BackHandler { if (searching) { searching = false; query = "" } else browser.closeArchive() }
     Column(Modifier.fillMaxSize().background(scheme.surface).windowInsetsPadding(WindowInsets.statusBars)) {
         Row(Modifier.fillMaxWidth().height(Bar.topAppBar).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            BarIconButton(ArdiaSymbols.arrowRight, "Close Archive", { if (searching) { searching = false; query = "" } else browser.closeArchive() }, flipped = true, tint = scheme.onSurface)
+            BarIconButton(ArdiaSymbols.arrowRight, "アーカイブを閉じる", { if (searching) { searching = false; query = "" } else browser.closeArchive() }, flipped = true, tint = scheme.onSurface)
             if (searching) {
                 Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text("Search Archive", style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant)
+                    if (query.isEmpty()) Text("アーカイブを検索", style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant)
                     BasicTextField(query, { query = it }, singleLine = true, textStyle = MaterialType.bodyLarge.copy(color = scheme.onSurface), cursorBrush = SolidColor(scheme.primary), modifier = Modifier.fillMaxWidth())
                 }
             } else {
-                Text("Archive", modifier = Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialType.titleLarge, color = scheme.onSurface)
-                BarIconButton(ArdiaSymbols.magnifyingglass, "Search", { searching = true })
+                Text("アーカイブ", modifier = Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialType.titleLarge, color = scheme.onSurface)
+                BarIconButton(ArdiaSymbols.magnifyingglass, "検索", { searching = true })
                 Box {
                     var menu by remember { mutableStateOf(false) }
-                    BarIconButton(ArdiaSymbols.ellipsis, "More", { menu = true })
+                    BarIconButton(ArdiaSymbols.ellipsis, "その他", { menu = true })
                     ExpressiveMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        menuItem(text = { Text("Clear Archive", color = scheme.error) }, leadingIcon = { Symbol(ArdiaSymbols.trash, tint = scheme.error) }, onClick = { menu = false; confirmClear = true })
+                        menuItem(text = { Text("アーカイブを消去", color = scheme.error) }, leadingIcon = { Symbol(ArdiaSymbols.trash, tint = scheme.error) }, onClick = { menu = false; confirmClear = true })
                     }
                 }
             }
@@ -725,10 +725,10 @@ fun ArchiveScreen(browser: Browser) {
         if (confirmClear) {
             AlertDialog(
                 onDismissRequest = { confirmClear = false },
-                title = { Text("Clear Archive?") },
-                text = { Text("Every archived tab is deleted.") },
-                confirmButton = { TextButton(onClick = { confirmClear = false; browser.clearArchive() }) { Text("Clear", color = scheme.error) } },
-                dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+                title = { Text("アーカイブを消去しますか？") },
+                text = { Text("アーカイブされたすべてのタブが削除されます。") },
+                confirmButton = { TextButton(onClick = { confirmClear = false; browser.clearArchive() }) { Text("消去", color = scheme.error) } },
+                dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("キャンセル") } },
             )
         }
         if (tabs.isEmpty() && !loading) {

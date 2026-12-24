@@ -106,9 +106,9 @@ private fun Opening() {
 private fun OpenFailed(reason: String, retry: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().background(scheme.surface).padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Ardia couldn’t open its data", style = MaterialType.titleLarge, color = scheme.onSurface, textAlign = TextAlign.Center)
+        Text("Ardia のデータを開けませんでした", style = MaterialType.titleLarge, color = scheme.onSurface, textAlign = TextAlign.Center)
         Text(reason, style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        Button(onClick = retry) { Text("Try Again") }
+        Button(onClick = retry) { Text("再試行") }
     }
 }
 

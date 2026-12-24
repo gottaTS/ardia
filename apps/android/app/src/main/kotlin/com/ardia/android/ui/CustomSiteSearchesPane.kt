@@ -28,22 +28,22 @@ import com.ardia.mobile.SiteSearchInfo
 import com.ardia.mobile.SiteSearchSave
 
 object SiteSearchWords {
-    const val title = "Custom Site Searches"
-    const val header = "Site searches"
-    const val footer = "Type a keyword and a space in the search field to search that site. Use %s in the URL where your search goes."
-    const val empty = "No custom site searches yet."
-    const val add = "Add Site Search"
-    const val edit = "Edit Site Search"
-    const val name = "Name"
-    const val keyword = "Keyword"
-    const val url = "URL with %s"
-    const val color = "Brand colour (optional)"
-    const val save = "Save"
-    const val cancel = "Cancel"
-    const val delete = "Delete"
-    const val failed = "Couldn’t save the site search. Try again."
+    const val title = "カスタムサイト検索"
+    const val header = "サイト検索"
+    const val footer = "検索バーにキーワードとスペースを入力してそのサイト内を検索します。URL 内の検索語が入る場所に %s を使用してください。"
+    const val empty = "カスタムサイト検索はまだありません。"
+    const val add = "サイト検索を追加"
+    const val edit = "サイト検索を編集"
+    const val name = "名前"
+    const val keyword = "キーワード"
+    const val url = "%s を含む URL"
+    const val color = "ブランドカラー（任意）"
+    const val save = "保存"
+    const val cancel = "キャンセル"
+    const val delete = "削除"
+    const val failed = "サイト検索を保存できませんでした。もう一度お試しください。"
 
-    fun count(sites: Int): String = if (sites == 1) "1 site" else "$sites sites"
+    fun count(sites: Int): String = "${sites} 件"
 }
 
 data class SiteSearchDraft(val id: String? = null, val name: String = "", val keyword: String = "", val url: String = "", val brandColor: String = "") {

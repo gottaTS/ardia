@@ -739,7 +739,7 @@ private fun GridTile(
                     .size(TabGridGeometry.HEADER.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onClose)
-                    .semantics { contentDescription = "Close Tab" },
+                    .semantics { contentDescription = "タブを閉じる" },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.size(TabGridGeometry.CLOSE_PLATE.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.92f)), contentAlignment = Alignment.Center) {
@@ -833,7 +833,7 @@ private fun DeckCard(
                     .background(tone ?: scheme.surfaceContainerLow)
                     .semantics {
                         contentDescription = "$title, ${shownHost(tab.url)}"
-                        onClick(label = "Open") { openCard(); true }
+                        onClick(label = "開く") { openCard(); true }
                         onLongClick(label = TabGroupWords.groupMenu) {
                             if (!exiting) menu = true
                             true
@@ -925,7 +925,7 @@ private fun DeckHeader(tab: Tab, title: String, visible: () -> Float, width: Dp,
                     .requiredSize(Bar.touchTarget)
                     .clip(CircleShape)
                     .pointerInput(tab.id) { detectTapGestures(onTap = { onClose() }) }
-                    .semantics { contentDescription = "Close Tab" },
+                    .semantics { contentDescription = "タブを閉じる" },
                 contentAlignment = Alignment.Center,
             ) {
                 Symbol(ArdiaSymbols.xmark, size = 18.dp, tint = scheme.onSurfaceVariant)

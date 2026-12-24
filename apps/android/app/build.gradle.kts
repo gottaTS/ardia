@@ -103,6 +103,7 @@ abstract class ShareLauncherIcon : DefaultTask() {
                     "layout/widget_*.xml",
                     "xml/*_widget_info.xml",
                     "values/strings.xml",
+                    "values-ja/strings.xml",
                     "values/colors.xml",
                 )
                 rename("colors.xml", "system_colors.xml")

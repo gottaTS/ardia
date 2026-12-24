@@ -66,13 +66,13 @@ import com.ardia.mobile.TabGroup
 import kotlinx.coroutines.launch
 
 object DeckMenuWords {
-    const val recentlyClosed = "Recently Closed Tabs"
-    const val nothingClosed = "Tabs you close appear here."
-    const val undo = "Undo"
+    const val recentlyClosed = "最近閉じたタブ"
+    const val nothingClosed = "閉じたタブがここに表示されます。"
+    const val undo = "元に戻す"
 
-    fun closeDuplicates(count: Int): String = "Close Duplicate Tabs ($count)"
+    fun closeDuplicates(count: Int): String = "重複タブを閉じる ($count)"
 
-    fun closedDuplicates(count: Int): String = if (count == 1) "Closed 1 duplicate tab" else "Closed $count duplicate tabs"
+    fun closedDuplicates(count: Int): String = "重複タブを ${count} 件閉じました"
 }
 
 @Composable
@@ -97,14 +97,14 @@ internal fun DeckTopBar(browser: Browser, incognito: Boolean, groups: List<TabGr
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                if (incognito) "Incognito" else "Tabs",
+                if (incognito) "シークレット" else "タブ",
                 modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                 style = MaterialType.titleMedium,
                 color = scheme.onSurface,
                 maxLines = 1,
             )
             Box {
-                BarIconButton(ArdiaSymbols.ellipsis, "More", { menu = true }, modifier = Modifier.graphicsLayer { rotationZ = 90f })
+                BarIconButton(ArdiaSymbols.ellipsis, "その他", { menu = true }, modifier = Modifier.graphicsLayer { rotationZ = 90f })
                 ExpressiveMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (tabIds.size > 1) {
                         menuItem(text = { Text(TabGroupWords.tidyTabs) }, leadingIcon = { Symbol(ArdiaSymbols.sparkles) }, onClick = {
@@ -143,12 +143,12 @@ internal fun DeckTopBar(browser: Browser, incognito: Boolean, groups: List<TabGr
                         }
                     }
                     nextGroup()
-                    menuItem(text = { Text("Archive") }, leadingIcon = { Symbol(ArdiaSymbols.archivebox) }, onClick = { menu = false; browser.openArchive() })
-                    menuItem(text = { Text("History") }, leadingIcon = { Symbol(ArdiaSymbols.clockArrowCirclepath) }, onClick = { menu = false; browser.openLibrary(LibrarySection.History) })
-                    menuItem(text = { Text("Bookmarks") }, leadingIcon = { Symbol(ArdiaSymbols.folderFill) }, onClick = { menu = false; browser.openLibrary(LibrarySection.Bookmarks) })
-                    menuItem(text = { Text("Downloads") }, leadingIcon = { Symbol(ArdiaSymbols.arrowDownCircleFill) }, onClick = { menu = false; browser.openLibrary(LibrarySection.Downloads) })
+                    menuItem(text = { Text("アーカイブ") }, leadingIcon = { Symbol(ArdiaSymbols.archivebox) }, onClick = { menu = false; browser.openArchive() })
+                    menuItem(text = { Text("履歴") }, leadingIcon = { Symbol(ArdiaSymbols.clockArrowCirclepath) }, onClick = { menu = false; browser.openLibrary(LibrarySection.History) })
+                    menuItem(text = { Text("ブックマーク") }, leadingIcon = { Symbol(ArdiaSymbols.folderFill) }, onClick = { menu = false; browser.openLibrary(LibrarySection.Bookmarks) })
+                    menuItem(text = { Text("ダウンロード") }, leadingIcon = { Symbol(ArdiaSymbols.arrowDownCircleFill) }, onClick = { menu = false; browser.openLibrary(LibrarySection.Downloads) })
                     nextGroup()
-                    menuItem(text = { Text("Settings") }, leadingIcon = { Symbol(ArdiaSymbols.gearshape) }, onClick = { menu = false; browser.openSettings() })
+                    menuItem(text = { Text("設定") }, leadingIcon = { Symbol(ArdiaSymbols.gearshape) }, onClick = { menu = false; browser.openSettings() })
                 }
             }
         }
@@ -210,13 +210,13 @@ private fun RecentlyClosedSheet(browser: Browser, onDismiss: () -> Unit) {
 @Composable
 private fun ClosedTabRow(tab: Tab, shape: Shape, onReopen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val title = tab.title.ifBlank { shownHost(tab.url).ifBlank { "Untitled Tab" } }
+    val title = tab.title.ifBlank { shownHost(tab.url).ifBlank { "無題のタブ" } }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(scheme.surfaceContainer)
-            .clickable(onClickLabel = "Reopen", onClick = onReopen)
+            .clickable(onClickLabel = "開き直す", onClick = onReopen)
             .heightIn(min = 56.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .semantics { contentDescription = "$title, ${shownHost(tab.url)}" },
@@ -236,12 +236,12 @@ private fun ClosedTabRow(tab: Tab, shape: Shape, onReopen: () -> Unit) {
 internal fun DeckEmpty(searching: Boolean, hasGroups: Boolean, incognito: Boolean, onArchive: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (searching) "No Results" else if (hasGroups) "All Groups Collapsed" else if (incognito) "No Incognito Tabs" else "No Open Tabs", style = MaterialType.titleLarge, color = scheme.onSurface, textAlign = TextAlign.Center)
+        Text(if (searching) "結果が見つかりません" else if (hasGroups) "すべてのグループを折りたたみ中" else if (incognito) "シークレットタブはありません" else "開いているタブはありません", style = MaterialType.titleLarge, color = scheme.onSurface, textAlign = TextAlign.Center)
         if (!searching && hasGroups) {
-            Text("Open Tab Groups to expand a group.", style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Text("タブグループを開いて展開できます。", style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
         } else if (!searching) {
-            Text("Tabs you open appear here. Inactive tabs move to the Archive.", style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            if (!incognito) TextButton(onClick = onArchive) { Text("Open Archive", style = MaterialType.labelLarge, color = scheme.primary) }
+            Text("開いたタブがここに表示されます。しばらく使っていないタブはアーカイブへ移動します。", style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            if (!incognito) TextButton(onClick = onArchive) { Text("アーカイブを開く", style = MaterialType.labelLarge, color = scheme.primary) }
         }
     }
 }

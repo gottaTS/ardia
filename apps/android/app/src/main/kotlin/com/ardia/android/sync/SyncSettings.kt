@@ -74,21 +74,21 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 fun syncStatusWords(state: SyncState, now: Long = System.currentTimeMillis()): String = when (val health = state.health) {
-    SyncHealth.Off -> "Off"
-    SyncHealth.Connecting -> "Connecting…"
+    SyncHealth.Off -> "オフ"
+    SyncHealth.Connecting -> "接続中…"
     is SyncHealth.Ok -> when {
-        state.cycling -> "Syncing…"
-        health.syncedAtMs == null -> "On"
-        now - health.syncedAtMs < DateUtils.MINUTE_IN_MILLIS -> "Synced just now"
-        else -> "Synced ${DateUtils.getRelativeTimeSpanString(health.syncedAtMs, now, DateUtils.MINUTE_IN_MILLIS)}"
+        state.cycling -> "同期中…"
+        health.syncedAtMs == null -> "オン"
+        now - health.syncedAtMs < DateUtils.MINUTE_IN_MILLIS -> "たった今同期しました"
+        else -> "最終同期: ${DateUtils.getRelativeTimeSpanString(health.syncedAtMs, now, DateUtils.MINUTE_IN_MILLIS)}"
     }
-    SyncHealth.Offline -> if (state.usesDrive) "Can’t reach Google Drive right now" else "Can’t reach the sync folder right now"
-    SyncHealth.FolderProblem -> if (state.usesDrive) "Reconnect Google Drive" else "Choose the sync folder again"
-    SyncHealth.NeedsReset -> "Needs to be set up again"
-    SyncHealth.ChainMissing -> "Your Mac stopped syncing to this folder"
+    SyncHealth.Offline -> if (state.usesDrive) "現在 Google ドライブに接続できません" else "現在同期フォルダにアクセスできません"
+    SyncHealth.FolderProblem -> if (state.usesDrive) "Google ドライブに再接続してください" else "同期フォルダをもう一度選択してください"
+    SyncHealth.NeedsReset -> "もう一度セットアップが必要です"
+    SyncHealth.ChainMissing -> "Mac がこのフォルダへの同期を停止しました"
 }
 
-fun syncProblemTitle(state: SyncState): String = if (state.usesDrive) "Reconnect Google Drive" else "Choose Your Sync Folder Again"
+fun syncProblemTitle(state: SyncState): String = if (state.usesDrive) "Google ドライブに再接続" else "同期フォルダを再選択"
 
 private val SyncState.usesDrive: Boolean get() = pairing?.usesDrive == true
 
@@ -128,7 +128,7 @@ fun SyncSettingsPage(sync: AndroidSync) {
     val legacySyncProblem = state.legacySyncProblem
     if (state.pairing == null && legacySyncProblem != null) {
         SettingsHero(
-            title = "Sync With Mac",
+            title = "Mac と同期",
             subtitle = legacySyncProblem,
             leading = { SettingsHeroTile(ArdiaSymbols.macbookAndIphone, SettingsBadgeTints.blue) },
         )
@@ -166,8 +166,8 @@ fun SyncSettingsPage(sync: AndroidSync) {
 @Composable
 private fun SyncOverview(offersDrive: Boolean, onConnect: () -> Unit) {
     SettingsHero(
-        title = "Sync With Mac",
-        subtitle = "Keep your tabs, spaces, bookmarks, and history in sync across your Mac and phone.",
+        title = "Mac と同期",
+        subtitle = "タブ、スペース、ブックマーク、履歴を Mac とこの端末の間で同期します。",
         leading = { SettingsHeroTile(ArdiaSymbols.macbookAndIphone, SettingsBadgeTints.blue) },
         action = {
             Button(
@@ -176,22 +176,22 @@ private fun SyncOverview(offersDrive: Boolean, onConnect: () -> Unit) {
                 shape = Corners.pill,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 0.dp),
             ) {
-                Text("Connect to Your Mac", style = MaterialType.labelLarge, maxLines = 1)
+                Text("Mac に接続", style = MaterialType.labelLarge, maxLines = 1)
             }
         },
     )
     SettingsGroup(
-        header = "What You Get",
+        header = "同期できる内容",
         footer = if (offersDrive) {
-            "End-to-end encrypted in Google Drive or your chosen sync folder."
+            "Google ドライブまたは指定した同期フォルダにエンドツーエンド暗号化で保存されます。"
         } else {
-            "End-to-end encrypted in your sync folder."
+            "指定した同期フォルダにエンドツーエンド暗号化で保存されます。"
         },
     ) {
-        item { BenefitRow(ArdiaSymbols.macbook, "Your Mac’s Tabs") }
-        item { BenefitRow(ArdiaSymbols.pinFill, "Pinned Tabs and Spaces") }
-        item { BenefitRow(ArdiaSymbols.paperplaneFill, "Send Tabs Both Ways") }
-        item { BenefitRow(ArdiaSymbols.clockArrowCirclepath, "History and Bookmarks") }
+        item { BenefitRow(ArdiaSymbols.macbook, "Mac のタブ") }
+        item { BenefitRow(ArdiaSymbols.pinFill, "ピン留めタブとスペース") }
+        item { BenefitRow(ArdiaSymbols.paperplaneFill, "タブの双方向送信") }
+        item { BenefitRow(ArdiaSymbols.clockArrowCirclepath, "履歴とブックマーク") }
     }
 }
 
@@ -218,24 +218,24 @@ private fun SyncConnectSteps(
     val canScan = remember(context) { offersSyncCodeScan(context) }
     val scheme = MaterialTheme.colorScheme
     SettingsHero(
-        title = "Connect to Your Mac",
+        title = "Mac に接続",
         subtitle = null,
         leading = { SettingsHeroTile(ArdiaSymbols.macbookAndIphone, SettingsBadgeTints.blue) },
     )
-    SettingsGroup(footer = "Your recovery phrase stays in this phone’s secure storage.") {
+    SettingsGroup(footer = "復元フレーズはこの端末の安全なストレージに保存されます。") {
         custom {
             Column(Modifier.fillMaxWidth().padding(Spacing.page), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 SetupStep(
                     number = 1,
-                    title = "Show the Code on Your Mac",
-                    detail = "Settings › General › Sync › Connect Another Device",
+                    title = "Mac でコードを表示",
+                    detail = "設定 › 一般 › 同期 › 別のデバイスを接続",
                     progress = if (state.phraseAdded) StepProgress.Done else StepProgress.Current,
                 ) {
                     if (state.phraseAdded) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Symbol(ArdiaSymbols.checkmarkCircleFill, size = 18.dp, tint = SettingsBadgeTints.green.container)
                             Text(
-                                "Recovery Phrase Added",
+                                "復元フレーズを追加済み",
                                 modifier = Modifier.weight(1f),
                                 style = MaterialType.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                 color = SettingsBadgeTints.green.container,
@@ -243,7 +243,7 @@ private fun SyncConnectSteps(
                             TextButton(onClick = {
                                 sync.forgetPhrase()
                                 onEnterPhrase()
-                            }) { Text("Change") }
+                            }) { Text("変更") }
                         }
                     } else {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -256,7 +256,7 @@ private fun SyncConnectSteps(
                                 ) {
                                     Symbol(ArdiaSymbols.qrcodeViewfinder, size = 16.dp, tint = scheme.onPrimary)
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Scan Code", style = MaterialType.labelMedium, maxLines = 1)
+                                    Text("コードをスキャン", style = MaterialType.labelMedium, maxLines = 1)
                                 }
                             }
                             FilledTonalButton(
@@ -267,7 +267,7 @@ private fun SyncConnectSteps(
                             ) {
                                 Symbol(ArdiaSymbols.characterCursorIbeam, size = 16.dp, tint = scheme.onSecondaryContainer)
                                 Spacer(Modifier.width(6.dp))
-                                Text("Enter Recovery Phrase", style = MaterialType.labelMedium, maxLines = 1)
+                                Text("復元フレーズを入力", style = MaterialType.labelMedium, maxLines = 1)
                             }
                         }
                     }
@@ -275,11 +275,11 @@ private fun SyncConnectSteps(
                 HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
                 SetupStep(
                     number = 2,
-                    title = if (useDrive != null) "Choose Where Your Mac Syncs" else "Choose the Ardia Sync Folder",
+                    title = if (useDrive != null) "Mac の同期先を選択" else "Ardia の同期フォルダを選択",
                     detail = if (useDrive != null) {
-                        "Choose Google Drive or the folder your Mac syncs to."
+                        "Google ドライブ、または Mac が同期しているフォルダを選択してください。"
                     } else {
-                        "Choose the folder your Mac syncs to, for example in Dropbox or on this phone."
+                        "Mac が同期しているフォルダ（Dropbox やこの端末内のフォルダなど）を選択してください。"
                     },
                     progress = if (state.phraseAdded) StepProgress.Current else StepProgress.Upcoming,
                 ) {
@@ -298,7 +298,7 @@ private fun SyncConnectSteps(
                                         Symbol(ArdiaSymbols.checkmarkIcloudFill, size = 18.dp, tint = scheme.onPrimary)
                                     }
                                     Spacer(Modifier.width(8.dp))
-                                    Text(if (state.connecting) "Connecting…" else SyncLocation.Drive.NAME)
+                                    Text(if (state.connecting) "接続中…" else SyncLocation.Drive.NAME)
                                 }
                             }
                             if (useDrive != null) {
@@ -310,7 +310,7 @@ private fun SyncConnectSteps(
                                 ) {
                                     Symbol(ArdiaSymbols.folderFill, size = 18.dp, tint = scheme.onSecondaryContainer)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Choose Folder…")
+                                    Text("フォルダを選択…")
                                 }
                             } else {
                                 Button(
@@ -325,7 +325,7 @@ private fun SyncConnectSteps(
                                         Symbol(ArdiaSymbols.folderFill, size = 18.dp, tint = scheme.onPrimary)
                                     }
                                     Spacer(Modifier.width(8.dp))
-                                    Text(if (state.connecting) "Connecting…" else "Choose Folder…")
+                                    Text(if (state.connecting) "接続中…" else "フォルダを選択…")
                                 }
                             }
                         }
@@ -398,14 +398,14 @@ private fun SyncPhraseEntry(sync: AndroidSync, onDone: () -> Unit) {
     SettingsGroup(
         footer = check?.let {
             phraseWords(count, expected, it.unknownWordIndexes.map { idx -> idx.toInt() })
-        } ?: "Enter the 24 words from your Mac, separated by spaces.",
+        } ?: "Mac に表示された 24 単語をスペース区切りで入力してください。",
     ) {
         custom {
             Column(Modifier.fillMaxWidth().padding(Spacing.page), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Recovery Phrase", modifier = Modifier.weight(1f), style = MaterialType.titleSmall, color = scheme.onSurface)
+                    Text("復元フレーズ", modifier = Modifier.weight(1f), style = MaterialType.titleSmall, color = scheme.onSurface)
                     Text(
-                        "$count of $expected",
+                        "$count / $expected",
                         style = MaterialType.labelMedium.copy(fontFamily = FontFamily.Monospace),
                         color = if (count > expected) scheme.error else scheme.onSurfaceVariant,
                     )
@@ -416,7 +416,7 @@ private fun SyncPhraseEntry(sync: AndroidSync, onDone: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 4,
                     textStyle = MaterialType.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                    placeholder = { Text("Enter your 24-word recovery phrase") },
+                    placeholder = { Text("24 単語の復元フレーズを入力") },
                     isError = hasError,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
@@ -437,7 +437,7 @@ private fun SyncPhraseEntry(sync: AndroidSync, onDone: () -> Unit) {
                         ) {
                             Symbol(ArdiaSymbols.docOnDoc, size = 16.dp, tint = scheme.onSecondaryContainer)
                             Spacer(Modifier.width(6.dp))
-                            Text("Paste")
+                            Text("貼り付け")
                         }
                     }
                     Spacer(Modifier.weight(1f))
@@ -451,7 +451,7 @@ private fun SyncPhraseEntry(sync: AndroidSync, onDone: () -> Unit) {
                         },
                         shape = Corners.pill,
                     ) {
-                        Text("Use Phrase")
+                        Text("このフレーズを使う")
                     }
                 }
             }
@@ -469,7 +469,7 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
     val scheme = MaterialTheme.colorScheme
     val busy = state.cycling || state.connecting
     SettingsHero(
-        title = "Sync With Mac",
+        title = "Mac と同期",
         subtitle = syncStatusWords(state, now),
         leading = { SettingsHeroTile(ArdiaSymbols.macbookAndIphone, SettingsBadgeTints.blue) },
         action = if (state.health is SyncHealth.Ok || state.health == SyncHealth.Offline || busy) {
@@ -485,7 +485,7 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
                         Symbol(ArdiaSymbols.arrowTriangle2Circlepath, size = 18.dp, tint = scheme.onSecondaryContainer)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(if (busy) "Syncing…" else "Sync Now")
+                    Text(if (busy) "同期中…" else "今すぐ同期")
                 }
             }
         } else {
@@ -496,8 +496,8 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
         SettingsGroup {
             item {
                 SettingsNavRow(
-                    title = "Waiting to send",
-                    value = "${state.pending} change${if (state.pending == 1uL) "" else "s"}",
+                    title = "送信待ち",
+                    value = "${state.pending} 件の変更",
                     leading = { SettingsIconBadge(ArdiaSymbols.clockArrowCirclepath, SettingsBadgeTints.blue) },
                 )
             }
@@ -506,20 +506,20 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
     healthAdvice(state.health, pairing.usesDrive)?.let { Explain(it) }
     val devices = state.view?.devices.orEmpty().filter { !it.isCurrent }
     if (devices.isNotEmpty()) {
-        SettingsGroup(header = "Devices") {
+        SettingsGroup(header = "デバイス") {
             devices.forEach { device ->
                 item { DeviceRow(device, now) }
             }
         }
     }
     SettingsGroup(
-        header = "This Phone",
-        footer = "Shown on your Mac. Encrypted so only your devices can read it.",
+        header = "この端末",
+        footer = "Mac 側に表示されます。お使いのデバイスだけが読めるよう暗号化されています。",
     ) {
         item {
             SettingsNavRow(
                 title = pairing.deviceName.ifEmpty { sync.deviceName },
-                detail = "Name your Mac sees",
+                detail = "Mac に表示される名前",
                 leading = { SettingsIconBadge(ArdiaSymbols.iphone, SettingsBadgeTints.blue) },
                 onClick = { naming = true },
             )
@@ -529,7 +529,7 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
             item {
                 SettingsNavRow(
                     title = SyncLocation.Drive.NAME,
-                    detail = if (reconnect) "Reconnect your Google account" else "Signed in to your Mac’s Google account",
+                    detail = if (reconnect) "Google アカウントに再接続" else "Mac と同じ Google アカウントでログイン中",
                     leading = { SettingsIconBadge(ArdiaSymbols.checkmarkIcloudFill, SettingsBadgeTints.blue) },
                     enabled = !state.connecting && useDrive != null,
                     onClick = useDrive,
@@ -537,7 +537,7 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
             }
             item {
                 SettingsNavRow(
-                    title = "Use a folder instead",
+                    title = "代わりにフォルダを使用",
                     leading = { SettingsIconBadge(ArdiaSymbols.folderFill, SettingsBadgeTints.blue) },
                     enabled = !state.connecting,
                     onClick = choose,
@@ -546,8 +546,8 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
         } else {
             item {
                 SettingsNavRow(
-                    title = "Folder",
-                    value = pairing.folderName.ifEmpty { "Sync folder" },
+                    title = "フォルダ",
+                    value = pairing.folderName.ifEmpty { "同期フォルダ" },
                     leading = { SettingsIconBadge(ArdiaSymbols.folderFill, SettingsBadgeTints.blue) },
                     enabled = !state.connecting,
                     onClick = choose,
@@ -556,7 +556,7 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
             if (useDrive != null) {
                 item {
                     SettingsNavRow(
-                        title = "Use Google Drive instead",
+                        title = "代わりに Google ドライブを使用",
                         leading = { SettingsIconBadge(ArdiaSymbols.checkmarkIcloudFill, SettingsBadgeTints.blue) },
                         enabled = !state.connecting,
                         onClick = useDrive,
@@ -566,10 +566,10 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
         }
     }
     Problem(state.problem)
-    SettingsGroup(footer = "This phone stops syncing. Its tabs stay here.") {
+    SettingsGroup(footer = "この端末の同期を停止します。開いているタブはこのまま残ります。") {
         item {
             SettingsButtonRow(
-                title = if (state.stopping) "Stopping…" else "Stop Syncing…",
+                title = if (state.stopping) "停止中…" else "同期を停止…",
                 destructive = true,
                 enabled = !state.stopping,
                 busy = state.stopping,
@@ -581,22 +581,22 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
     if (confirmStop) {
         AlertDialog(
             onDismissRequest = { confirmStop = false },
-            title = { Text("Stop syncing?") },
-            text = { Text(if (pairing.usesDrive) "This phone leaves sync, forgets its recovery phrase and signs out of Google Drive. To sync again, you’ll need your recovery phrase. Tabs already here stay." else "This phone leaves sync and forgets its recovery phrase. To sync again, you’ll need your recovery phrase. Tabs already here stay.") },
+            title = { Text("同期を停止しますか？") },
+            text = { Text(if (pairing.usesDrive) "この端末の同期を解除し、復元フレーズの削除と Google ドライブからのサインアウトを行います。再度同期するには復元フレーズが必要です。現在のタブはそのまま残ります。" else "この端末の同期を解除し、復元フレーズを削除します。再度同期するには復元フレーズが必要です。現在のタブはそのまま残ります。") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmStop = false
                     scope.launch { sync.stop() }
-                }) { Text("Stop syncing", color = scheme.error) }
+                }) { Text("同期を停止", color = scheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("キャンセル") } },
         )
     }
     if (naming) {
         var name by remember { mutableStateOf(pairing.deviceName) }
         AlertDialog(
             onDismissRequest = { naming = false },
-            title = { Text("Phone name") },
+            title = { Text("端末名") },
             text = {
                 OutlinedTextField(
                     value = name,
@@ -609,9 +609,9 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
                 TextButton(enabled = SyncPairing.cleanDeviceName(name).isNotEmpty(), onClick = {
                     naming = false
                     sync.setDeviceName(name)
-                }) { Text("Save") }
+                }) { Text("保存") }
             },
-            dismissButton = { TextButton(onClick = { naming = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { naming = false }) { Text("キャンセル") } },
         )
     }
 }
@@ -619,27 +619,27 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
 @Composable
 private fun DeviceRow(device: ViewDevice, now: Long) {
     val vector = if (device.kind == DeviceKind.MAC) ArdiaSymbols.macbook else ArdiaSymbols.iphone
-    val seen = device.lastSeen?.let { "Seen ${DateUtils.getRelativeTimeSpanString(it, now, DateUtils.MINUTE_IN_MILLIS)}" }
+    val seen = device.lastSeen?.let { "最終確認: ${DateUtils.getRelativeTimeSpanString(it, now, DateUtils.MINUTE_IN_MILLIS)}" }
     SettingsNavRow(
-        title = device.name.ifEmpty { if (device.kind == DeviceKind.MAC) "Mac" else "Phone" },
+        title = device.name.ifEmpty { if (device.kind == DeviceKind.MAC) "Mac" else "スマートフォン" },
         value = seen,
         leading = { SettingsIconBadge(vector, SettingsBadgeTints.blue) },
     )
 }
 
 private fun healthAdvice(health: SyncHealth, drive: Boolean): String? = when (health) {
-    SyncHealth.FolderProblem -> if (drive) "Ardia can’t open Google Drive. Tap Google Drive below and choose your Mac’s Google account." else "Ardia can’t open the sync folder. Choose it again below."
-    SyncHealth.NeedsReset -> "This phone’s sync data can’t be read. Stop syncing, then connect again with your recovery phrase."
-    SyncHealth.ChainMissing -> if (drive) "Your Mac’s sync data is gone from Google Drive. Turn sync back on on your Mac, or choose where it syncs now." else "Your Mac’s sync data is gone from this folder. Turn sync back on on your Mac, or choose the folder it uses now."
-    SyncHealth.Offline -> "Ardia will try again in a minute."
+    SyncHealth.FolderProblem -> if (drive) "Google ドライブを開けませんでした。下の Google ドライブをタップして Mac と同じ Google アカウントを選択してください。" else "同期フォルダを開けませんでした。下からもう一度選択してください。"
+    SyncHealth.NeedsReset -> "この端末の同期データを読み込めません。一度同期を停止し、復元フレーズで再接続してください。"
+    SyncHealth.ChainMissing -> if (drive) "Google ドライブから Mac の同期データが見つかりません。Mac 側で同期をオンに戻すか、現在の同期先を選択してください。" else "このフォルダから Mac の同期データが見つかりません。Mac 側で同期をオンに戻すか、現在の同期フォルダを選択してください。"
+    SyncHealth.Offline -> "まもなく自動で再試行します。"
     else -> null
 }
 
 private fun phraseWords(count: Int, expected: Int, unknown: List<Int>): String = when {
-    unknown.isNotEmpty() -> "Check word ${unknown.first() + 1}"
-    count < expected -> "$count of $expected words"
-    count > expected -> "$count words; the code has $expected"
-    else -> "$expected words"
+    unknown.isNotEmpty() -> "${unknown.first() + 1} 語目を確認してください"
+    count < expected -> "$expected 語中 $count 語入力済み"
+    count > expected -> "$count 語入力されています（規定は $expected 語）"
+    else -> "$expected 語"
 }
 
 @Composable

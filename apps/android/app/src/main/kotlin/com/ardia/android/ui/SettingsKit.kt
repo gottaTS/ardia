@@ -200,7 +200,7 @@ internal fun SettingsFrame(
 private fun SettingsBarBackButton(onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(40.dp).semantics { contentDescription = "Back" },
+        modifier = Modifier.size(40.dp).semantics { contentDescription = "戻る" },
     ) {
         Symbol(ArdiaSymbols.chevronLeft, size = 20.dp)
     }
@@ -517,7 +517,7 @@ internal fun <T> SettingsPickerRow(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { open = false }) { Text("Cancel") }
+                TextButton(onClick = { open = false }) { Text("キャンセル") }
             },
         )
     }

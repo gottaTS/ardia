@@ -51,25 +51,25 @@ import com.ardia.design.Spacing
 import com.ardia.mobile.Space
 
 object AirTrafficWords {
-    const val INCOGNITO = "Incognito"
-    const val MISSING_SPACE = "a Space that’s gone"
+    const val INCOGNITO = "シークレット"
+    const val MISSING_SPACE = "削除されたスペース"
 
     fun condition(rule: AirTrafficRule): String {
         val kind = LinkConditionKind.of(rule.condition)
         val text = LinkConditionKind.textOf(rule.condition)
         return when (kind) {
-            LinkConditionKind.Any -> "Any link"
-            LinkConditionKind.Site -> "Links on $text"
-            LinkConditionKind.Pattern -> "Links matching $text"
-            LinkConditionKind.Contains -> "Links containing “$text”"
-            LinkConditionKind.Equals -> "Exactly $text"
+            LinkConditionKind.Any -> "すべてのリンク"
+            LinkConditionKind.Site -> "$text のリンク"
+            LinkConditionKind.Pattern -> "$text に一致するリンク"
+            LinkConditionKind.Contains -> "「$text」を含むリンク"
+            LinkConditionKind.Equals -> "$text と完全一致"
         }
     }
 
     fun target(rule: AirTrafficRule, spaceNames: Map<String, String>): String = when {
-        rule.incognito -> "Opens in $INCOGNITO"
-        rule.spaceId != null -> "Opens in ${spaceNames[rule.spaceId] ?: MISSING_SPACE}"
-        else -> "Opens normally"
+        rule.incognito -> "${INCOGNITO}で開く"
+        rule.spaceId != null -> "${spaceNames[rule.spaceId] ?: MISSING_SPACE}で開く"
+        else -> "通常どおり開く"
     }
 
     fun placeholder(kind: LinkConditionKind): String = when (kind) {
@@ -106,26 +106,26 @@ fun AirTrafficPane(browser: Browser, onClose: () -> Unit) {
     val store = browser.airTraffic
     val rules by store.rules.collectAsState()
     val spaces by browser.store.spaces.collectAsState()
-    val spaceNames = remember(spaces) { spaces.associate { it.id to it.name.ifBlank { "Untitled Space" } } }
+    val spaceNames = remember(spaces) { spaces.associate { it.id to it.name.ifBlank { "無題のスペース" } } }
     var draft by remember { mutableStateOf<RuleDraft?>(null) }
     BackHandler { if (draft != null) draft = null else onClose() }
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().background(scheme.surface).windowInsetsPadding(WindowInsets.statusBars)) {
         Row(Modifier.fillMaxWidth().height(Bar.topAppBar).padding(horizontal = Spacing.hairline), verticalAlignment = Alignment.CenterVertically) {
-            BarIconButton(ArdiaSymbols.arrowRight, "Back", onClose, flipped = true, tint = scheme.onSurface)
-            Text("Air Traffic Control", Modifier.weight(1f).padding(horizontal = Spacing.tight), style = MaterialType.titleLarge, color = scheme.onSurface, maxLines = 1)
-            if (!store.isFull) BarIconButton(ArdiaSymbols.plus, "Add Rule", { draft = RuleDraft.blank() })
+            BarIconButton(ArdiaSymbols.arrowRight, "戻る", onClose, flipped = true, tint = scheme.onSurface)
+            Text("リンク振り分け", Modifier.weight(1f).padding(horizontal = Spacing.tight), style = MaterialType.titleLarge, color = scheme.onSurface, maxLines = 1)
+            if (!store.isFull) BarIconButton(ArdiaSymbols.plus, "ルールを追加", { draft = RuleDraft.blank() })
         }
         Text(
-            "Links you open from other apps follow the first rule that matches.",
+            "他のアプリから開いたリンクには、最初に一致したルールが適用されます。",
             modifier = Modifier.padding(horizontal = Spacing.page, vertical = Spacing.tight),
             style = MaterialType.bodyMedium,
             color = scheme.onSurfaceVariant,
         )
         Box(Modifier.weight(1f)) {
             if (rules.isEmpty()) {
-                EmptyState(ArdiaSymbols.paperplaneFill, "No Rules Yet", "Send links from chosen sites to a Space or Incognito.") {
-                    FilledTonalButton(onClick = { draft = RuleDraft.blank() }) { Text("Add Rule") }
+                EmptyState(ArdiaSymbols.paperplaneFill, "ルールはまだありません", "指定したサイトのリンクをスペースやシークレットタブで開けます。") {
+                    FilledTonalButton(onClick = { draft = RuleDraft.blank() }) { Text("ルールを追加") }
                 }
             } else {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
@@ -186,10 +186,10 @@ private fun RuleEditor(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = Corners.panel,
-        title = { Text(if (draft.id == null) "New Rule" else "Edit Rule", style = MaterialType.titleLarge) },
+        title = { Text(if (draft.id == null) "新しいルール" else "ルールを編集", style = MaterialType.titleLarge) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
-                Text("When a link matches", style = MaterialType.titleSmall, color = scheme.primary)
+                Text("リンクの条件", style = MaterialType.titleSmall, color = scheme.primary)
                 ChoiceChips(LinkConditionKind.entries.map { it.label to (it == draft.kind) }) { index ->
                     onChange(draft.copy(kind = LinkConditionKind.entries[index]))
                 }
@@ -205,19 +205,19 @@ private fun RuleEditor(
                         supportingText = textProblem?.let { words -> { Text(words) } },
                     )
                 }
-                Text("Open it in", style = MaterialType.titleSmall, color = scheme.primary)
-                val targets = listOf(AirTrafficWords.INCOGNITO to draft.incognito) + spaces.map { it.name.ifBlank { "Untitled Space" } to (!draft.incognito && draft.spaceId == it.id) }
+                Text("開き先", style = MaterialType.titleSmall, color = scheme.primary)
+                val targets = listOf(AirTrafficWords.INCOGNITO to draft.incognito) + spaces.map { it.name.ifBlank { "無題のスペース" } to (!draft.incognito && draft.spaceId == it.id) }
                 ChoiceChips(targets) { index ->
                     onChange(if (index == 0) draft.copy(incognito = true, spaceId = null) else draft.copy(incognito = false, spaceId = spaces[index - 1].id))
                 }
-                if (spaces.isEmpty()) Text("Turn on Sync to route links into your Spaces.", style = MaterialType.bodySmall, color = scheme.onSurfaceVariant)
+                if (spaces.isEmpty()) Text("スペースへ振り分けるには同期をオンにしてください。", style = MaterialType.bodySmall, color = scheme.onSurfaceVariant)
             }
         },
-        confirmButton = { TextButton(onClick = onSave, enabled = problem == null) { Text("Save") } },
+        confirmButton = { TextButton(onClick = onSave, enabled = problem == null) { Text("保存") } },
         dismissButton = {
             Row {
-                if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete", color = scheme.error) }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                if (onDelete != null) TextButton(onClick = onDelete) { Text("削除", color = scheme.error) }
+                TextButton(onClick = onDismiss) { Text("キャンセル") }
             }
         },
     )

@@ -35,9 +35,9 @@ object SearchScopeRules {
 
     fun exitsOnBackspace(text: String, scoped: Boolean): Boolean = scoped && text.isEmpty()
 
-    fun placeholder(scope: SearchScopeInfo?): String = scope?.let { "Search ${it.name}" } ?: "Search or type address"
+    fun placeholder(scope: SearchScopeInfo?): String = scope?.let { "${it.name} を検索" } ?: "検索またはアドレスを入力"
 
-    fun offerLabel(scope: SearchScopeInfo): String = "Search ${scope.name}"
+    fun offerLabel(scope: SearchScopeInfo): String = "${scope.name} を検索"
 }
 
 fun LayoutCoordinates.rootRect(): Rect = Rect(positionInRoot(), size.toSize())
@@ -52,9 +52,9 @@ fun SearchScopePill(scope: SearchScopeInfo, onExit: () -> Unit) {
             .widthIn(max = 160.dp)
             .clip(CircleShape)
             .background(scheme.secondaryContainer)
-            .clickable(onClickLabel = "Leave ${scope.name}", onClick = onExit)
+            .clickable(onClickLabel = "${scope.name} を解除", onClick = onExit)
             .padding(start = 12.dp, end = 8.dp)
-            .semantics { contentDescription = "Searching ${scope.name}" },
+            .semantics { contentDescription = "${scope.name} を検索中" },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {

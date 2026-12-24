@@ -83,37 +83,37 @@ internal val presetColors = ProfileLook.Preset.entries.map { it.key }
 
 private const val MAX_THEME_STOPS = 3
 
-private val interfaceStyles = listOf("material" to "Material 3", "classic" to "Classic")
+private val interfaceStyles = listOf("material" to "Material 3", "classic" to "クラシック")
 
-private val barTints = listOf("bar" to "Whole Bar", "plus" to "New Tab Button", "none" to "None")
+private val barTints = listOf("bar" to "バー全体", "plus" to "新規タブボタン", "none" to "なし")
 
-private val textures = listOf("grain" to "Grain", "sand" to "Sand", "denim" to "Denim", "tweed" to "Tweed")
+private val textures = listOf("grain" to "グレイン", "sand" to "サンド", "denim" to "デニム", "tweed" to "ツイード")
 
-private val themeModes = listOf("light" to "Light", "dark" to "Dark", "auto" to "Match System")
+private val themeModes = listOf("light" to "ライト", "dark" to "ダーク", "auto" to "システムに合わせる")
 
-private val schemeNames = listOf("matchMac" to "Match My Mac", "system" to "System", "light" to "Light", "dark" to "Dark")
+private val schemeNames = listOf("matchMac" to "Mac に合わせる", "system" to "システム", "light" to "ライト", "dark" to "ダーク")
 
 internal object AppearanceWords {
-    const val interfaceStyle = "Interface style"
-    const val color = "Color"
-    const val dynamicColors = "Dynamic Colors"
-    const val wallpaperFooter = "Uses your device wallpaper colors."
-    const val customInClassic = "Custom themes are available in Classic."
-    const val custom = "Custom"
-    const val editTheme = "Edit Theme"
-    const val matchMyMac = "Match My Mac"
-    const val glass = "Glass"
-    const val clarity = "Clarity"
-    const val barMatch = "Match Bar to Page"
-    const val barMatchFooter = "When off, the bar stays light or dark with the app."
-    const val barTint = "Bar Tint"
-    const val barTintFooter = "Uses the current Space’s color for the bar or the new tab button. The start page already uses that color."
-    const val tintMenu = "Tint New Tab Menu"
-    const val lightOrDark = "Light or dark"
-    const val schemeFooterSync = "Match My Mac follows your Mac. System follows this device."
-    const val schemeFooter = "System follows this device."
-    const val followingMac = "Following your Mac's theme."
-    const val stopMatching = "Stop matching to edit"
+    const val interfaceStyle = "インターフェースのスタイル"
+    const val color = "カラー"
+    const val dynamicColors = "ダイナミックカラー"
+    const val wallpaperFooter = "端末の壁紙の色を使用します。"
+    const val customInClassic = "カスタムテーマはクラシックで利用できます。"
+    const val custom = "カスタム"
+    const val editTheme = "テーマを編集"
+    const val matchMyMac = "Mac に合わせる"
+    const val glass = "グラス"
+    const val clarity = "透明度"
+    const val barMatch = "バーをページに合わせる"
+    const val barMatchFooter = "オフの場合、バーはアプリのライト/ダーク表示に従います。"
+    const val barTint = "バーの色付け"
+    const val barTintFooter = "現在のスペースの色をバーまたは新規タブボタンに適用します。スタートページにはすでに適用されています。"
+    const val tintMenu = "新規タブメニューに色を適用"
+    const val lightOrDark = "ライト / ダーク"
+    const val schemeFooterSync = "「Mac に合わせる」は Mac の設定に従います。「システム」はこの端末の設定に従います。"
+    const val schemeFooter = "「システム」はこの端末の設定に従います。"
+    const val followingMac = "Mac のテーマに従っています。"
+    const val stopMatching = "同期を解除して編集"
 }
 
 internal data class InterfaceStyleChange(val interfaceStyle: String? = null, val materialYou: Boolean? = null)
@@ -575,15 +575,15 @@ internal fun ThemePane(browser: Browser, choice: ThemeChoice, syncEnabled: Boole
             custom {
                 Column(Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.rowInset, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ColorPad(theme, index, enabled = !locked, onSelect = { selected = it }, onMove = { x, y -> live(ThemeEdit.StopAt(index.toUInt(), x, y)) }, onSettle = settleDraft)
-                    Text("Brightness", style = MaterialType.bodyLarge, color = scheme.onSurface)
+                    Text("明るさ", style = MaterialType.bodyLarge, color = scheme.onSurface)
                     LightnessBar(theme, index, enabled = !locked, onChange = { live(ThemeEdit.StopLightness(index.toUInt(), it)) }, onSettle = settleDraft)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${theme.stops.size} of $MAX_THEME_STOPS colors", Modifier.weight(1f), style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant)
-                        Stepper(ArdiaSymbols.minus, "Remove Color", !locked && theme.stops.size > 1) {
+                        Text("${theme.stops.size} / $MAX_THEME_STOPS 色", Modifier.weight(1f), style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant)
+                        Stepper(ArdiaSymbols.minus, "色を削除", !locked && theme.stops.size > 1) {
                             settle(ThemeEdit.RemoveStop(index.toUInt()))
                             selected = (index - 1).coerceAtLeast(0)
                         }
-                        Stepper(ArdiaSymbols.plus, "Add Color", !locked && theme.stops.size < MAX_THEME_STOPS) {
+                        Stepper(ArdiaSymbols.plus, "色を追加", !locked && theme.stops.size < MAX_THEME_STOPS) {
                             settle(ThemeEdit.AddStop)
                             selected = theme.stops.size
                         }
@@ -596,7 +596,7 @@ internal fun ThemePane(browser: Browser, choice: ThemeChoice, syncEnabled: Boole
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text("Direction", Modifier.weight(1f), style = MaterialType.bodyLarge, color = scheme.onSurface)
+                    Text("方向", Modifier.weight(1f), style = MaterialType.bodyLarge, color = scheme.onSurface)
                     Text("${theme.angle.roundToInt()}°", style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant)
                     DirectionDial(theme.angle, enabled = !locked, onTurn = { live(ThemeEdit.Angle(it)) }, onSettle = settleDraft)
                 }
@@ -636,7 +636,7 @@ private fun ColorPad(theme: StoredTheme, index: Int, enabled: Boolean, onSelect:
     val grey = LookRgb.fromHsl(0.0, 0.0, lightness).color
     val currentStops by rememberUpdatedState(stops)
     val currentIndex by rememberUpdatedState(index)
-    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f).semantics { contentDescription = "Color Pad" }) {
+    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f).semantics { contentDescription = "カラーパッド" }) {
         val side = with(LocalDensity.current) { maxWidth.toPx() }
         fun unit(offset: Offset) = (offset.x / side).toDouble().coerceIn(0.0, 1.0) to (offset.y / side).toDouble().coerceIn(0.0, 1.0)
         fun nearest(offset: Offset): Int {
@@ -692,7 +692,7 @@ private fun LightnessBar(theme: StoredTheme, index: Int, enabled: Boolean, onCha
             },
             onValueChangeFinished = onSettle,
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Brightness"; stateDescription = percentage(shown.toDouble()) },
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "明るさ"; stateDescription = percentage(shown.toDouble()) },
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
                 activeTrackColor = Color.Transparent,
@@ -710,7 +710,7 @@ private fun DirectionDial(angle: Double, enabled: Boolean, onTurn: (Double) -> U
     Canvas(
         Modifier
             .size(44.dp)
-            .semantics { contentDescription = "Direction"; stateDescription = "${angle.roundToInt()}°" }
+            .semantics { contentDescription = "方向"; stateDescription = "${angle.roundToInt()}°" }
             .then(
                 if (!enabled) Modifier else Modifier.pointerInput(Unit) {
                     detectDragGestures(onDragEnd = onSettle, onDragCancel = onSettle) { change, _ ->

@@ -56,51 +56,51 @@ import java.text.NumberFormat
 import java.util.Calendar
 
 private val archiveChoices = listOf(
-    "oneHour" to "After 1 hour",
-    "fourHours" to "After 4 hours",
-    "twelveHours" to "After 12 hours",
-    "day" to "After 1 day",
-    "threeDays" to "After 3 days",
-    "week" to "After 7 days",
-    "never" to "Never",
+    "oneHour" to "1時間後",
+    "fourHours" to "4時間後",
+    "twelveHours" to "12時間後",
+    "day" to "1日後",
+    "threeDays" to "3日後",
+    "week" to "7日後",
+    "never" to "しない",
 )
 
 private val appLinkChoices = listOf(
     AppLinks.IN_ARDIA to "Ardia",
-    AppLinks.IN_APP to "App",
+    AppLinks.IN_APP to "アプリ",
 )
 
 private val swipeChoices = listOf(
-    "screenEdges" to "Edges",
-    "anywhere" to "Anywhere",
-    "disabled" to "Off",
+    "screenEdges" to "画面端",
+    "anywhere" to "どこでも",
+    "disabled" to "オフ",
 )
 
-private val skipChoices = listOf("10", "15", "30").map { it to "$it seconds" }
+private val skipChoices = listOf("10", "15", "30").map { it to "${it}秒" }
 
 private object PictureInPictureWords {
-    const val keepsPlaying = "Keep playing in the background"
-    const val keepsPlayingFooter = "Videos and music keep playing when you switch tabs or leave Ardia."
-    const val miniPlayer = "Mini player"
-    const val miniPlayerFooter = "Shows what’s playing on other tabs. Tap it to go back."
-    const val everySpace = "Show in every space"
-    const val everySpaceFooter = "Not only in the space that’s playing."
-    const val automatic = "Automatic Picture in Picture"
-    const val automaticFooter = "A video playing full screen floats when you leave Ardia."
-    const val skipLength = "Skip length"
-    const val skipLengthFooter = "How far the skip buttons move."
+    const val keepsPlaying = "バックグラウンドで再生を続ける"
+    const val keepsPlayingFooter = "タブを切り替えたり Ardia を離れても動画や音楽の再生を続けます。"
+    const val miniPlayer = "ミニプレーヤー"
+    const val miniPlayerFooter = "別のタブで再生中のメディアを表示します。タップすると戻ります。"
+    const val everySpace = "すべてのスペースで表示"
+    const val everySpaceFooter = "再生中のスペース以外でも表示します。"
+    const val automatic = "自動ピクチャー・イン・ピクチャー"
+    const val automaticFooter = "全画面再生中の動画は Ardia を離れると小窓で表示されます。"
+    const val skipLength = "スキップ秒数"
+    const val skipLengthFooter = "スキップボタンで移動する時間です。"
 }
 
 private object PinchWords {
-    const val title = "Pinch to Summarize"
-    const val subtitle = "Pinch in on a page, or choose Summarize Page in the page menu, for a short summary over the page you’re reading."
-    const val onDevice = "On This Phone"
-    const val onDeviceDetail = "Gemini Nano, on phones that have it"
+    const val title = "ピンチで要約"
+    const val subtitle = "ページ上でピンチインするか、ページメニューから「ページを要約」を選ぶと、読んでいるページの上に短い要約を表示します。"
+    const val onDevice = "この端末内"
+    const val onDeviceDetail = "Gemini Nano（対応端末のみ）"
     const val chatGPT = "ChatGPT"
-    const val chatGPTDetail = "Your ChatGPT Plus or Pro plan"
-    const val onDeviceFooter = "By default, the page’s text stays on this phone."
-    const val chatGPTFooter = "Choosing ChatGPT sends the text Ardia extracts from each regular page you summarize straight from this phone to OpenAI on your plan, never through a server of ours. Incognito pages stay on this phone unless you tap Summarize with ChatGPT on the summary card. Usage counts toward your ChatGPT limits."
-    const val offFooter = "Off until you turn it on. Ardia reads a page only when you pinch in or choose Summarize Page."
+    const val chatGPTDetail = "ChatGPT Plus / Pro プラン"
+    const val onDeviceFooter = "既定では、ページのテキストはこの端末の外へ送信されません。"
+    const val chatGPTFooter = "ChatGPT を選ぶと、通常ページから抽出したテキストを当方のサーバーを経由せず、この端末から直接 OpenAI に送信します。シークレットタブのページは、要約カードで「ChatGPT で要約」をタップしない限り端末内にとどまります。利用量は ChatGPT の上限に含まれます。"
+    const val offFooter = "オンにするまで無効です。ピンチインまたは「ページを要約」を選んだときのみページを読み取ります。"
 }
 
 @Composable
@@ -134,7 +134,7 @@ internal fun GeneralPane(browser: Browser, open: (SettingsPane) -> Unit) {
         SettingsGroup {
             item {
                 SettingsNavRow(
-                    "Default Browser",
+                    "既定のブラウザ",
                     leading = { SettingsIconBadge(ArdiaSymbols.safariFill, SettingsBadgeTints.blue) },
                 ) {
                     askDefault.launch(roles.createRequestRoleIntent(RoleManager.ROLE_BROWSER))
@@ -142,36 +142,36 @@ internal fun GeneralPane(browser: Browser, open: (SettingsPane) -> Unit) {
             }
         }
     }
-    SettingsGroup(header = "Links") {
+    SettingsGroup(header = "リンク") {
         item {
             SettingsPickerRow(
-                "Open App Links In",
+                "アプリリンクを開く場所",
                 appLinkChoices,
                 appLinks,
                 leading = { SettingsIconBadge(ArdiaSymbols.arrowUpForwardAppFill, SettingsBadgeTints.blue) },
             ) { browser.store.setText(SettingKey.APP_LINKS, it) }
         }
     }
-    SettingsGroup(header = "Privacy") {
+    SettingsGroup(header = "プライバシー") {
         item {
             SettingsNavRow(
-                "Clear Browsing Data",
+                "閲覧データを削除",
                 leading = { SettingsIconBadge(ArdiaSymbols.trash, SettingsBadgeTints.pink) },
             ) { open(SettingsPane.ClearData) }
         }
         item {
             SettingsToggleRow(
-                "Clear Data on Exit",
+                "終了時にデータを削除",
                 clearsOnExit,
                 leading = { SettingsIconBadge(ArdiaSymbols.handRaisedFill, SettingsBadgeTints.pink) },
             ) { browser.setClearsDataOnExit(it) }
         }
         usageSharingRows(browser) { open(SettingsPane.WhatsSent) }
     }
-    SettingsGroup(header = "About") {
+    SettingsGroup(header = "情報") {
         item {
             SettingsNavRow(
-                "Set Up Ardia Again",
+                "Ardia をもう一度セットアップ",
                 leading = { SettingsIconBadge(ArdiaSymbols.handWaveFill, SettingsBadgeTints.blue) },
             ) {
                 browser.store.set(SettingKey.ONBOARDING_STEP, SettingValue.Unset)
@@ -181,7 +181,7 @@ internal fun GeneralPane(browser: Browser, open: (SettingsPane) -> Unit) {
         }
         item {
             SettingsNavRow(
-                "About Ardia",
+                "Ardia について",
                 leading = { SettingsIconBadge(ArdiaSymbols.info, SettingsBadgeTints.blue) },
                 dot = rememberUpdateDot(),
             ) { open(SettingsPane.About) }
@@ -201,14 +201,14 @@ internal fun TabsPane(browser: Browser) {
             if (next) NativeTelemetry.countPublic(Counted.DeckGridShown, browser.incognito.value)
         }
     }
-    SettingsGroup(header = "Tab view", footer = "How your open tabs are laid out. Swipe up on the bottom bar to see them.") {
-        item { SettingsCheckRow("Stack", !grid) { showGrid(false) } }
-        item { SettingsCheckRow("Grid", grid) { showGrid(true) } }
+    SettingsGroup(header = "タブ表示", footer = "開いているタブの並び順です。下部のバーを上へスワイプすると表示できます。") {
+        item { SettingsCheckRow("スタック", !grid) { showGrid(false) } }
+        item { SettingsCheckRow("グリッド", grid) { showGrid(true) } }
     }
-    SettingsGroup(header = "Clean up", footer = "Moves tabs you haven't used in this long to the Archive.") {
+    SettingsGroup(header = "自動整理", footer = "指定した期間使っていないタブをアーカイブへ移動します。") {
         item {
             SettingsPickerRow(
-                "Archive inactive tabs",
+                "使っていないタブをアーカイブ",
                 archiveChoices,
                 interval,
                 leading = { SettingsIconBadge(ArdiaSymbols.archiveboxFill, SettingsBadgeTints.amber) },
@@ -218,10 +218,10 @@ internal fun TabsPane(browser: Browser) {
             }
         }
     }
-    SettingsGroup(header = "Export") {
+    SettingsGroup(header = "エクスポート") {
         item {
             SettingsNavRow(
-                "Export Open Tabs",
+                "開いているタブを書き出す",
                 leading = { SettingsIconBadge(ArdiaSymbols.squareAndArrowUpFill, SettingsBadgeTints.blue) },
             ) { exportOpenTabs(context, browser) }
         }
@@ -231,14 +231,14 @@ internal fun TabsPane(browser: Browser) {
 private fun exportOpenTabs(context: Context, browser: Browser) {
     val urls = browser.visibleTabs(privately = false).map { it.url }.filter { it.startsWith("https://") || it.startsWith("http://") }
     if (urls.isEmpty()) {
-        browser.notice("No Open Tabs")
+        browser.notice("開いているタブはありません")
         return
     }
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
-        .putExtra(Intent.EXTRA_SUBJECT, "Open Tabs from Ardia")
+        .putExtra(Intent.EXTRA_SUBJECT, "Ardia で開いているタブ")
         .putExtra(Intent.EXTRA_TEXT, urls.joinToString("\n"))
-    runCatching { context.startActivity(Intent.createChooser(send, "Open Tabs from Ardia")) }
+    runCatching { context.startActivity(Intent.createChooser(send, "Ardia で開いているタブ")) }
 }
 
 @Composable
@@ -305,10 +305,10 @@ internal fun SearchPane(browser: Browser, open: (SettingsPane) -> Unit) {
     val suggestions = settingFlag(browser, SettingKey.SEARCH_SUGGESTIONS, true)
     val engineName = remember(engineId) { browser.store.omnibox.currentEngine().name }
     val siteCount = remember { runCatching { browser.store.omnibox.siteSearches().size }.getOrDefault(0) }
-    SettingsGroup(header = "Search engine") {
+    SettingsGroup(header = "検索エンジン") {
         item {
             SettingsNavRow(
-                "Search engine",
+                "検索エンジン",
                 value = engineName,
                 leading = { SettingsIconBadge(ArdiaSymbols.magnifyingglass, SettingsBadgeTints.sky) },
             ) { open(SettingsPane.SearchEngine) }
@@ -322,7 +322,7 @@ internal fun SearchPane(browser: Browser, open: (SettingsPane) -> Unit) {
         }
         item {
             SettingsToggleRow(
-                "Search Suggestions",
+                "検索候補",
                 suggestions,
                 leading = { SettingsIconBadge(ArdiaSymbols.sparkles, SettingsBadgeTints.sky) },
             ) {
@@ -349,30 +349,30 @@ internal fun SearchEnginePane(browser: Browser) {
 }
 
 private object BlockingWords {
-    const val header = "Content blocking"
-    const val ads = "Block Ads"
-    const val trackers = "Block Trackers"
-    const val cookieBanners = "Block Cookie Banners"
-    const val turnOn = "Turn On Content Blocking"
-    const val offFooter = "Content blocking is off, so ads, trackers and cookie banners load on every site."
-    const val update = "Update Filter Lists"
-    const val trustedHeader = "Trusted sites"
-    const val trustedFooter = "Ads, trackers and cookie banners load on these sites."
-    const val unblock = "Block Again"
-    const val offline = "You’re offline. Filter lists update when you’re back online."
+    const val header = "コンテンツブロック"
+    const val ads = "広告をブロック"
+    const val trackers = "トラッカーをブロック"
+    const val cookieBanners = "Cookie バナーをブロック"
+    const val turnOn = "コンテンツブロックを有効にする"
+    const val offFooter = "コンテンツブロックはオフのため、すべてのサイトで広告・トラッカー・Cookie バナーが読み込まれます。"
+    const val update = "フィルターリストを更新"
+    const val trustedHeader = "信頼済みサイト"
+    const val trustedFooter = "これらのサイトでは広告・トラッカー・Cookie バナーが読み込まれます。"
+    const val unblock = "再びブロック"
+    const val offline = "オフラインです。オンラインに戻るとフィルターリストが更新されます。"
 }
 
 private fun listsFooter(overview: BlockingOverview, now: Long): String {
     val numbers = NumberFormat.getIntegerInstance()
-    val lists = if (overview.listCount == 1) "1 filter list" else "${numbers.format(overview.listCount)} filter lists"
-    val rules = if (overview.ruleCount == 1) "1 rule" else "${numbers.format(overview.ruleCount)} rules"
+    val lists = "フィルターリスト ${numbers.format(overview.listCount)} 件"
+    val rules = "ルール ${numbers.format(overview.ruleCount)} 件"
     val updated = when {
-        overview.isUpdating -> "Updating…"
-        overview.lastUpdated != null -> "Updated ${DateUtils.getRelativeTimeSpanString(overview.lastUpdated, now, DateUtils.MINUTE_IN_MILLIS)}."
+        overview.isUpdating -> "更新中…"
+        overview.lastUpdated != null -> "更新: ${DateUtils.getRelativeTimeSpanString(overview.lastUpdated, now, DateUtils.MINUTE_IN_MILLIS)}"
         else -> null
     }
     val trouble = overview.problem ?: if (overview.isOffline) BlockingWords.offline else null
-    return listOfNotNull("$lists, $rules.", updated, trouble).joinToString(" ")
+    return listOfNotNull("$lists / $rules", updated, trouble).joinToString(" ")
 }
 
 @Composable
@@ -427,10 +427,10 @@ internal fun SiteSettingsPane(browser: Browser, open: (SettingsPane) -> Unit) {
     val swipe = settingText(browser, SettingKey.SWIPE_NAVIGATION, "screenEdges")
     val collapses = settingFlag(browser, SettingKey.COLLAPSE_BOTTOM_BAR, true)
     ContentBlockingGroups(browser.blocking) { open(SettingsPane.FilterLists) }
-    SettingsGroup(header = "Browsing") {
+    SettingsGroup(header = "ブラウジング") {
         item {
             SettingsPickerRow(
-                "Swipe to Navigate",
+                "スワイプで戻る・進む",
                 swipeChoices,
                 swipe,
                 leading = { SettingsIconBadge(ArdiaSymbols.handDrawFill, SettingsBadgeTints.blue) },
@@ -438,7 +438,7 @@ internal fun SiteSettingsPane(browser: Browser, open: (SettingsPane) -> Unit) {
         }
         item {
             SettingsToggleRow(
-                "Collapse Bottom Bar",
+                "下部バーを折りたたむ",
                 collapses,
                 leading = { SettingsIconBadge(ArdiaSymbols.platterFilledBottomAndArrowDownIphone, SettingsBadgeTints.teal) },
             ) { browser.store.setFlag(SettingKey.COLLAPSE_BOTTOM_BAR, it) }
@@ -547,10 +547,10 @@ internal fun ThemeSettingsPane(browser: Browser, sync: AndroidSync?) {
 }
 
 private enum class ClearRange(val title: String, val phrase: String) {
-    LastHour("Last Hour", "from the last hour"),
-    Today("Today", "from today"),
-    TodayAndYesterday("Today and Yesterday", "from today and yesterday"),
-    AllTime("All Time", "from all time"),
+    LastHour("過去1時間", "過去1時間の"),
+    Today("今日", "今日の"),
+    TodayAndYesterday("今日と昨日", "今日と昨日の"),
+    AllTime("全期間", "全期間の"),
 }
 
 private fun ClearRange.since(now: Long): Long? {
@@ -573,42 +573,38 @@ private data class ClearChoice(val history: Boolean, val cache: Boolean, val coo
     val isEmpty: Boolean get() = !history && !cache && !cookies && !archive
 }
 
-private fun joinList(items: List<String>): String = when (items.size) {
-    0, 1 -> items.joinToString("")
-    2 -> "${items[0]} and ${items[1]}"
-    else -> "${items.dropLast(1).joinToString(", ")}, and ${items.last()}"
-}
+private fun joinList(items: List<String>): String = items.joinToString("・")
 
 private fun clearNames(choice: ClearChoice): List<String> = buildList {
-    if (choice.history) add("History")
-    if (choice.cache) add("Cache")
-    if (choice.cookies) add("Cookies")
-    if (choice.archive) add("Archived Tabs")
+    if (choice.history) add("履歴")
+    if (choice.cache) add("キャッシュ")
+    if (choice.cookies) add("Cookie")
+    if (choice.archive) add("アーカイブ済みタブ")
 }
 
 private fun websiteDataIgnoresRange(choice: ClearChoice, range: ClearRange) = range != ClearRange.AllTime && (choice.cache || choice.cookies)
 
 private fun clearTitle(choice: ClearChoice, range: ClearRange): String {
-    if (!websiteDataIgnoresRange(choice, range)) return "Clear ${joinList(clearNames(choice))} ${range.phrase}?"
+    if (!websiteDataIgnoresRange(choice, range)) return "${range.phrase}${joinList(clearNames(choice))}を削除しますか？"
     val websiteData = buildList {
-        if (choice.cache) add("Cache")
-        if (choice.cookies) add("Cookies")
+        if (choice.cache) add("キャッシュ")
+        if (choice.cookies) add("Cookie")
     }
-    val allTime = "${joinList(websiteData)} from all time"
-    return if (choice.history) "Clear History ${range.phrase}, and $allTime?" else "Clear $allTime?"
+    val allTime = "全期間の${joinList(websiteData)}"
+    return if (choice.history) "${range.phrase}履歴と$allTimeを削除しますか？" else "${allTime}を削除しますか？"
 }
 
 private fun clearMessage(choice: ClearChoice) =
-    if (choice.cookies) "You’ll be signed out of websites. Open tabs stay open." else "Open tabs stay open, and you stay signed in to websites."
+    if (choice.cookies) "ウェブサイトからサインアウトされます。開いているタブはそのまま残ります。" else "開いているタブとウェブサイトのサインイン状態はそのまま残ります。"
 
 private fun clearFooter(choice: ClearChoice, range: ClearRange, syncOffered: Boolean): String {
-    if (choice.isEmpty) return "Choose what to clear."
+    if (choice.isEmpty) return "削除する項目を選んでください。"
     val lines = mutableListOf<String>()
-    if (choice.history) lines += if (syncOffered) "History clears from this phone. Your Mac’s history stays on your Mac." else "History clears from this phone."
-    lines += if (choice.cookies) "Clearing cookies signs you out of websites." else "You’ll stay signed in to websites."
+    if (choice.history) lines += if (syncOffered) "この端末の履歴を削除します。Mac の履歴はそのまま残ります。" else "この端末の履歴を削除します。"
+    lines += if (choice.cookies) "Cookie を削除するとウェブサイトからサインアウトされます。" else "ウェブサイトにはサインインしたままになります。"
     if (websiteDataIgnoresRange(choice, range)) {
-        val names = listOfNotNull(if (choice.cache) "the cache" else null, if (choice.cookies) "cookies and site data" else null)
-        lines += "This phone can only clear ${joinList(names)} entirely, so ${if (names.size > 1) "they clear" else "it clears"} from all time."
+        val names = listOfNotNull(if (choice.cache) "キャッシュ" else null, if (choice.cookies) "Cookie とサイトデータ" else null)
+        lines += "${joinList(names)}は全体のみ削除できるため、全期間分が削除されます。"
     }
     return lines.joinToString(" ")
 }
@@ -626,16 +622,16 @@ internal fun ClearDataPane(browser: Browser, syncOffered: Boolean, done: () -> U
     var confirming by remember { mutableStateOf(false) }
     val choice = ClearChoice(history, cache, cookies, archive && range == ClearRange.AllTime)
     SettingsGroup {
-        item { SettingsPickerRow("Time Range", ClearRange.entries.map { it to it.title }, range) { range = it } }
+        item { SettingsPickerRow("期間", ClearRange.entries.map { it to it.title }, range) { range = it } }
     }
-    SettingsGroup(header = "Clear", footer = clearFooter(choice, range, syncOffered)) {
-        item { SettingsToggleRow("History", history) { history = it } }
-        item { SettingsToggleRow("Cache", cache) { cache = it } }
-        item { SettingsToggleRow("Cookies and Site Data", cookies) { cookies = it } }
-        if (range == ClearRange.AllTime) item { SettingsToggleRow("Archived Tabs", archive) { archive = it } }
+    SettingsGroup(header = "削除する項目", footer = clearFooter(choice, range, syncOffered)) {
+        item { SettingsToggleRow("履歴", history) { history = it } }
+        item { SettingsToggleRow("キャッシュ", cache) { cache = it } }
+        item { SettingsToggleRow("Cookie とサイトデータ", cookies) { cookies = it } }
+        if (range == ClearRange.AllTime) item { SettingsToggleRow("アーカイブ済みタブ", archive) { archive = it } }
     }
     SettingsGroup {
-        item { SettingsButtonRow("Clear Data…", destructive = true, enabled = !choice.isEmpty, busy = clearing) { confirming = true } }
+        item { SettingsButtonRow("データを削除…", destructive = true, enabled = !choice.isEmpty, busy = clearing) { confirming = true } }
     }
     if (confirming) {
         AlertDialog(
@@ -651,12 +647,12 @@ internal fun ClearDataPane(browser: Browser, syncOffered: Boolean, done: () -> U
                         val cleared = browser.clearBrowsingData(from, choice.history, choice.cookies, choice.cache)
                         if (choice.archive) browser.clearArchive()
                         clearing = false
-                        browser.notice(if (cleared) "Cleared Browsing Data" else "Some browsing data couldn’t be cleared")
+                        browser.notice(if (cleared) "閲覧データを削除しました" else "一部の閲覧データを削除できませんでした")
                         done()
                     }
-                }) { Text("Clear Data", color = scheme.error) }
+                }) { Text("データを削除", color = scheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text("キャンセル") } },
         )
     }
 }
@@ -674,11 +670,11 @@ internal fun AboutPane(browser: Browser, syncOffered: Boolean, open: (SettingsPa
         ArdiaLogoMark(Modifier.size(88.dp))
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Ardia", modifier = Modifier.semantics { heading() }, style = MaterialType.headlineMedium, color = scheme.onSurface)
-            Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant)
+            Text("バージョン ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant)
         }
     }
     if (AppUpdates.offered) AppUpdateGroup()
-    SettingsGroup(footer = if (syncOffered) "No accounts. Your data stays on your devices and in the sync folder you choose." else "No accounts. Your data stays on this phone.") {
+    SettingsGroup(footer = if (syncOffered) "アカウント不要。データはこの端末と指定した同期フォルダにのみ保存されます。" else "アカウント不要。データはこの端末内にのみ保存されます。") {
         aboutLinks.forEach { (title, url, badge) ->
             val (vector, tint) = badge
             item {

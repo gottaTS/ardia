@@ -555,7 +555,7 @@ fun FindBar(page: Page, onClose: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (text.isEmpty()) Text("Find on Page", style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant)
+                if (text.isEmpty()) Text("ページ内を検索", style = MaterialType.bodyLarge, color = scheme.onSurfaceVariant)
                 BasicTextField(
                     value = text,
                     onValueChange = {

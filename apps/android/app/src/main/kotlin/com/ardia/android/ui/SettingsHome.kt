@@ -142,7 +142,7 @@ internal fun SettingsHome(browser: Browser, sync: AndroidSync?, selectedCategory
         scrollState = scroll,
     ) {
         if (rows.isEmpty()) {
-            EmptyState(ArdiaSymbols.magnifyingglass, "No Results", "Try another search.")
+            EmptyState(ArdiaSymbols.magnifyingglass, "結果が見つかりません", "別のキーワードで検索してください。")
         } else {
             Column(
                 Modifier
@@ -209,9 +209,9 @@ private fun SyncStatus(state: SyncState) {
         else -> state.legacySyncProblem != null
     }
     val status = when {
-        warning -> "Needs Attention"
-        state.isEnabled -> "On"
-        else -> "Off"
+        warning -> "要確認"
+        state.isEnabled -> "オン"
+        else -> "オフ"
     }
     val scheme = MaterialTheme.colorScheme
     Text(status, style = TextRole.Supporting.style, color = if (warning) scheme.error else scheme.onSurfaceVariant)
@@ -221,7 +221,7 @@ private fun SyncStatus(state: SyncState) {
 private fun SettingsSearch(query: String, onQuery: (String) -> Unit) {
     val focus = LocalFocusManager.current
     val scheme = MaterialTheme.colorScheme
-    val label = "Search Settings"
+    val label = "設定を検索"
     Row(
         Modifier
             .fillMaxWidth()
@@ -253,7 +253,7 @@ private fun SettingsSearch(query: String, onQuery: (String) -> Unit) {
             )
         }
         if (query.isNotEmpty()) {
-            BarIconButton(ArdiaSymbols.xmarkCircleFill, "Clear Search", { onQuery("") }, size = 16.dp, width = 28.dp)
+            BarIconButton(ArdiaSymbols.xmarkCircleFill, "検索をクリア", { onQuery("") }, size = 16.dp, width = 28.dp)
         }
     }
 }

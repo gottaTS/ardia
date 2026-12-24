@@ -41,28 +41,28 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal enum class SettingsPane(val title: String) {
-    Root("Settings"),
-    Sync("Sync With Mac"),
-    General("General"),
+    Root("設定"),
+    Sync("Mac と同期"),
+    General("一般"),
     Passwords(PasswordsWords.title),
-    Tabs("Tabs"),
-    Appearance("Appearance"),
-    Theme("Theme"),
-    Search("Search"),
-    SearchEngine("Search Engine"),
+    Tabs("タブ"),
+    Appearance("外観"),
+    Theme("テーマ"),
+    Search("検索"),
+    SearchEngine("検索エンジン"),
     CustomSiteSearches(SiteSearchWords.title),
-    AirTraffic("Air Traffic Control"),
-    PictureInPicture("Picture in Picture"),
-    SiteSettings("Site Settings"),
+    AirTraffic("リンク振り分け"),
+    PictureInPicture("ピクチャー・イン・ピクチャー"),
+    SiteSettings("サイト設定"),
     FilterLists(FilterListWords.title),
-    FilterList("Filter List"),
+    FilterList("フィルターリスト"),
     MyFilters(FilterListWords.myFilters),
-    Experimental("Experimental"),
+    Experimental("実験的機能"),
     BrowseForMe("Browse for Me"),
-    PinchToSummarize("Pinch to Summarize"),
-    ClearData("Clear Browsing Data"),
-    About("About Ardia"),
-    Licenses("Open Source Licenses"),
+    PinchToSummarize("ピンチで要約"),
+    ClearData("閲覧データを削除"),
+    About("Ardia について"),
+    Licenses("オープンソースライセンス"),
     WhatsSent(TelemetryWords.whatsSent),
     AppIcon(AppIconWords.title),
     Debug(DesignGalleryWords.debug),
@@ -144,7 +144,7 @@ fun SettingsScreen(browser: Browser) {
         entryProvider = { destination ->
             val metadata = if (destination == SettingsPane.Root) {
                 ListDetailSceneStrategy.listPane(detailPlaceholder = {
-                    EmptyState(ArdiaSymbols.gear, "Select a setting")
+                    EmptyState(ArdiaSymbols.gear, "設定項目を選択してください")
                 })
             } else {
                 ListDetailSceneStrategy.detailPane()
@@ -250,7 +250,7 @@ private fun SettingsDestination(
 
 @Composable
 private fun DebugPane(open: (SettingsPane) -> Unit) {
-    SettingsGroup(header = "Design") {
-        item { SettingsNavRow(SettingsPane.DesignSystem.title, detail = "Foundations, components and patterns") { open(SettingsPane.DesignSystem) } }
+    SettingsGroup(header = "デザイン") {
+        item { SettingsNavRow(SettingsPane.DesignSystem.title, detail = "基本要素、コンポーネント、パターン") { open(SettingsPane.DesignSystem) } }
     }
 }

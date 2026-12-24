@@ -148,12 +148,12 @@ fun PageMenuSheet(browser: Browser, tab: Tab, page: Page?) {
                         .fillMaxWidth()
                         .semantics {
                             if (sheet.currentValue == SheetValue.PartiallyExpanded) {
-                                expand("Expand") {
+                                expand("展開") {
                                     scope.launch { sheet.expand() }
                                     true
                                 }
                             } else if (sheet.currentValue == SheetValue.Expanded && sheet.hasPartiallyExpandedState) {
-                                collapse("Collapse") {
+                                collapse("折りたたむ") {
                                     scope.launch { sheet.partialExpand() }
                                     true
                                 }
@@ -166,8 +166,8 @@ fun PageMenuSheet(browser: Browser, tab: Tab, page: Page?) {
                         .padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BarIconButton(ArdiaSymbols.chevronLeft, "Back", { page?.goBack() }, enabled = state.canGoBack, width = 40.dp)
-                    BarIconButton(ArdiaSymbols.chevronRight, "Forward", { page?.goForward() }, enabled = state.canGoForward, width = 40.dp)
+                    BarIconButton(ArdiaSymbols.chevronLeft, "戻る", { page?.goBack() }, enabled = state.canGoBack, width = 40.dp)
+                    BarIconButton(ArdiaSymbols.chevronRight, "進む", { page?.goForward() }, enabled = state.canGoForward, width = 40.dp)
                     Box(
                         Modifier
                             .weight(1f)
@@ -185,37 +185,37 @@ fun PageMenuSheet(browser: Browser, tab: Tab, page: Page?) {
                             textAlign = TextAlign.Center,
                         )
                     }
-                    BarIconButton(ArdiaSymbols.star, "Add to Bookmarks", {
+                    BarIconButton(ArdiaSymbols.star, "ブックマークに追加", {
                         browser.addBookmark(tab)
-                        feedback = "Bookmark Saved"
+                        feedback = "ブックマークに保存しました"
                     }, enabled = !tab.isPrivate, width = 40.dp)
                     if (state.isLoading) {
-                        BarIconButton(ArdiaSymbols.xmark, "Stop Loading", { page?.stop() }, width = 40.dp)
+                        BarIconButton(ArdiaSymbols.xmark, "読み込みを停止", { page?.stop() }, width = 40.dp)
                     } else {
-                        BarIconButton(ArdiaSymbols.arrowClockwise, "Reload", { dismiss { page?.reload() } }, width = 40.dp)
+                        BarIconButton(ArdiaSymbols.arrowClockwise, "再読み込み", { dismiss { page?.reload() } }, width = 40.dp)
                     }
                 }
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    TonalAction(ArdiaSymbols.docPlaintext, "Reader", Modifier.weight(1f), enabled = readingMenu.readable) {
+                    TonalAction(ArdiaSymbols.docPlaintext, "リーダー", Modifier.weight(1f), enabled = readingMenu.readable) {
                         dismiss { page?.let(browser.reading::openReader) }
                     }
-                    TonalAction(ArdiaSymbols.textMagnifyingglass, "Find", Modifier.weight(1f)) {
+                    TonalAction(ArdiaSymbols.textMagnifyingglass, "検索", Modifier.weight(1f)) {
                         dismiss(browser::startFind)
                     }
-                    TonalAction(ArdiaSymbols.squareAndArrowUp, "Share", Modifier.weight(1f)) {
+                    TonalAction(ArdiaSymbols.squareAndArrowUp, "共有", Modifier.weight(1f)) {
                         dismiss { shareLink(context, url, state.title) }
                     }
-                    TonalAction(ArdiaSymbols.docOnDoc, "Copy", Modifier.weight(1f)) {
+                    TonalAction(ArdiaSymbols.docOnDoc, "コピー", Modifier.weight(1f)) {
                         copyLink(context, url, tab.isPrivate)
-                        feedback = "Link Copied"
+                        feedback = "リンクをコピーしました"
                     }
                 }
                 MenuGroup {
-                    item { MenuRow(ArdiaSymbols.plus, if (tab.isPrivate) "New Incognito Tab" else "New Tab") { dismiss(browser::newTab) } }
-                    if (!tab.isPrivate) item { MenuRow(ArdiaSymbols.eyes, "New Incognito Tab") { dismiss(browser::newIncognitoTab) } }
+                    item { MenuRow(ArdiaSymbols.plus, if (tab.isPrivate) "新しいシークレットタブ" else "新しいタブ") { dismiss(browser::newTab) } }
+                    if (!tab.isPrivate) item { MenuRow(ArdiaSymbols.eyes, "新しいシークレットタブ") { dismiss(browser::newIncognitoTab) } }
                     if (page != null && TranslationConsent.offered(url)) {
                         item {
                             MenuRow(ArdiaSymbols.translate, PageMenuWords.TRANSLATE) {
@@ -265,16 +265,16 @@ fun PageMenuSheet(browser: Browser, tab: Tab, page: Page?) {
                             }
                         }
                     }
-                    item { MenuRow(ArdiaSymbols.arrowUpForwardAppFill, "Open in App") { dismiss { browser.openExternally(url) } } }
+                    item { MenuRow(ArdiaSymbols.arrowUpForwardAppFill, "アプリで開く") { dismiss { browser.openExternally(url) } } }
                     sendToDeviceRows(browser, tab, url, state.title.ifBlank { tab.title }, sendTargets, dismiss)
                     readingMenuRows(browser.reading, page, readingMenu, dismiss)
                     if (isWeb) item { NavRow(ArdiaSymbols.info, PageMenuWords.SITE_SETTINGS) { pane = PageMenuPane.Site } }
                 }
                 MenuGroup {
-                    item { MenuRow(ArdiaSymbols.clockArrowCirclepath, "History") { dismiss { browser.openLibrary(com.ardia.android.browse.LibrarySection.History) } } }
-                    item { MenuRow(ArdiaSymbols.star, "Bookmarks") { dismiss { browser.openLibrary(com.ardia.android.browse.LibrarySection.Bookmarks) } } }
-                    item { MenuRow(ArdiaSymbols.arrowDownCircleFill, "Downloads") { dismiss { browser.openLibrary(com.ardia.android.browse.LibrarySection.Downloads) } } }
-                    item { MenuRow(ArdiaSymbols.gearshapeFill, "Settings") { dismiss(browser::openSettings) } }
+                    item { MenuRow(ArdiaSymbols.clockArrowCirclepath, "履歴") { dismiss { browser.openLibrary(com.ardia.android.browse.LibrarySection.History) } } }
+                    item { MenuRow(ArdiaSymbols.star, "ブックマーク") { dismiss { browser.openLibrary(com.ardia.android.browse.LibrarySection.Bookmarks) } } }
+                    item { MenuRow(ArdiaSymbols.arrowDownCircleFill, "ダウンロード") { dismiss { browser.openLibrary(com.ardia.android.browse.LibrarySection.Downloads) } } }
+                    item { MenuRow(ArdiaSymbols.gearshapeFill, "設定") { dismiss(browser::openSettings) } }
                 }
             }
         }
@@ -393,14 +393,14 @@ internal fun ZoomRow(zoom: Double, onOut: () -> Unit, onIn: () -> Unit, onReset:
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Symbol(ArdiaSymbols.textformatSize, tint = scheme.onSurfaceVariant)
-        Text("Zoom", modifier = Modifier.weight(1f).padding(start = 8.dp), style = MaterialType.bodyLarge, color = scheme.onSurface)
+        Text("拡大率", modifier = Modifier.weight(1f).padding(start = 8.dp), style = MaterialType.bodyLarge, color = scheme.onSurface)
         Row(
             Modifier.clip(CircleShape).background(scheme.surfaceContainerHigh).padding(horizontal = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BarIconButton(ArdiaSymbols.minus, "Zoom Out", onOut, enabled = PageZoom.previous(zoom) != null, size = 18.dp, width = 38.dp)
+            BarIconButton(ArdiaSymbols.minus, "縮小", onOut, enabled = PageZoom.previous(zoom) != null, size = 18.dp, width = 38.dp)
             TextButton(onClick = onReset) { Text("${(zoom * 100).toInt()}%", style = MaterialType.labelLarge) }
-            BarIconButton(ArdiaSymbols.plus, "Zoom In", onIn, enabled = PageZoom.next(zoom) != null, size = 18.dp, width = 38.dp)
+            BarIconButton(ArdiaSymbols.plus, "拡大", onIn, enabled = PageZoom.next(zoom) != null, size = 18.dp, width = 38.dp)
         }
     }
 }
@@ -430,31 +430,31 @@ fun LinkMenuSheet(browser: Browser, menu: LinkMenu) {
             MenuGroup {
                 if (peekable != null) item { MenuRow(ArdiaSymbols.squareOnSquare, PeekWords.PEEK) { browser.peekLink(menu, peekable) } }
                 if (link != null) {
-                    item { MenuRow(ArdiaSymbols.plus, if (privately) "Open in New Incognito Tab" else "Open in New Tab") { browser.openLink(link, privately, background = true) } }
-                    if (!privately) item { MenuRow(ArdiaSymbols.eyes, "Open in Incognito Tab") { browser.openLink(link, true, background = false) } }
+                    item { MenuRow(ArdiaSymbols.plus, if (privately) "新しいシークレットタブで開く" else "新しいタブで開く") { browser.openLink(link, privately, background = true) } }
+                    if (!privately) item { MenuRow(ArdiaSymbols.eyes, "シークレットタブで開く") { browser.openLink(link, true, background = false) } }
                     item {
-                        MenuRow(ArdiaSymbols.docOnDoc, "Copy Link") {
+                        MenuRow(ArdiaSymbols.docOnDoc, "リンクをコピー") {
                             copyLink(context, link, privately)
                             browser.dismissLinkMenu()
                         }
                     }
                     item {
-                        MenuRow(ArdiaSymbols.squareAndArrowUp, "Share Link") {
+                        MenuRow(ArdiaSymbols.squareAndArrowUp, "リンクを共有") {
                             browser.dismissLinkMenu()
                             shareLink(context, link, null)
                         }
                     }
                 }
                 if (target is PressTarget.Image) {
-                    item { MenuRow(ArdiaSymbols.globe, "Open Image in New Tab") { browser.openLink(target.url, privately, background = true) } }
+                    item { MenuRow(ArdiaSymbols.globe, "新しいタブで画像を開く") { browser.openLink(target.url, privately, background = true) } }
                     item {
-                        MenuRow(ArdiaSymbols.arrowDownCircleFill, "Download Image") {
+                        MenuRow(ArdiaSymbols.arrowDownCircleFill, "画像をダウンロード") {
                             browser.dismissLinkMenu()
                             browser.pageOf(menu.tabId)?.download(target.url)
                         }
                     }
                     item {
-                        MenuRow(ArdiaSymbols.docOnDoc, "Copy Image Link") {
+                        MenuRow(ArdiaSymbols.docOnDoc, "画像リンクをコピー") {
                             copyLink(context, target.url, privately)
                             browser.dismissLinkMenu()
                         }
@@ -481,7 +481,7 @@ fun PageRequestDialog(request: PageRequest, onChooseFiles: (PageRequest) -> Unit
             title = { Text(title) },
             text = { Text(kind.message) },
             confirmButton = { TextButton(onClick = { request.answer(PageRequest.Answer.Accepted) }) { Text("OK") } },
-            dismissButton = { TextButton(onClick = request::dismiss) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = request::dismiss) { Text("キャンセル") } },
         )
         is PageRequest.Kind.Prompt -> {
             var text by remember(request.id) { mutableStateOf(kind.defaultText) }
@@ -495,7 +495,7 @@ fun PageRequestDialog(request: PageRequest, onChooseFiles: (PageRequest) -> Unit
                     }
                 },
                 confirmButton = { TextButton(onClick = { request.answer(PageRequest.Answer.Text(text)) }) { Text("OK") } },
-                dismissButton = { TextButton(onClick = request::dismiss) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = request::dismiss) { Text("キャンセル") } },
             )
         }
         is PageRequest.Kind.HttpAuthentication -> {
@@ -507,20 +507,20 @@ fun PageRequestDialog(request: PageRequest, onChooseFiles: (PageRequest) -> Unit
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         runCatching { request.message(context) }.getOrNull()?.let { Text(it) }
-                        OutlinedTextField(value = user, onValueChange = { user = it }, singleLine = true, label = { Text("Username") })
-                        OutlinedTextField(value = password, onValueChange = { password = it }, singleLine = true, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation())
+                        OutlinedTextField(value = user, onValueChange = { user = it }, singleLine = true, label = { Text("ユーザー名") })
+                        OutlinedTextField(value = password, onValueChange = { password = it }, singleLine = true, label = { Text("パスワード") }, visualTransformation = PasswordVisualTransformation())
                     }
                 },
-                confirmButton = { TextButton(onClick = { request.answer(PageRequest.Answer.Credential(user, password)) }) { Text("Sign In") } },
-                dismissButton = { TextButton(onClick = request::dismiss) { Text("Cancel") } },
+                confirmButton = { TextButton(onClick = { request.answer(PageRequest.Answer.Credential(user, password)) }) { Text("サインイン") } },
+                dismissButton = { TextButton(onClick = request::dismiss) { Text("キャンセル") } },
             )
         }
         is PageRequest.Kind.Permission -> key(request.id) { SitePermissionPrompt(request, kind.permission, title) }
         is PageRequest.Kind.OpenExternal -> AlertDialog(
             onDismissRequest = request::dismiss,
             title = { Text(title) },
-            confirmButton = { TextButton(onClick = { request.answer(PageRequest.Answer.Accepted) }) { Text("Open") } },
-            dismissButton = { TextButton(onClick = request::dismiss) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { request.answer(PageRequest.Answer.Accepted) }) { Text("開く") } },
+            dismissButton = { TextButton(onClick = request::dismiss) { Text("キャンセル") } },
         )
         is PageRequest.Kind.FileChooser -> androidx.compose.runtime.LaunchedEffect(request.id) { onChooseFiles(request) }
     }

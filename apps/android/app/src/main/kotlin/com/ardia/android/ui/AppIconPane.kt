@@ -58,11 +58,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal object AppIconWords {
-    const val title = "App Icon"
-    const val failed = "Couldn’t Change the App Icon"
-    const val androidFooter = "The icon changes when you leave Ardia. If Ardia disappears from your home screen, add it again from the app list."
-    const val paint = "Paint"
-    const val minimal = "Minimal"
+    const val title = "アプリアイコン"
+    const val failed = "アプリアイコンを変更できませんでした"
+    const val androidFooter = "Ardia を閉じるとアイコンが切り替わります。ホーム画面から消えた場合はアプリ一覧から再追加してください。"
+    const val paint = "ペイント"
+    const val minimal = "ミニマル"
 }
 
 internal enum class AppIconStyle(val title: String) {
@@ -82,13 +82,13 @@ private const val SEGMENT_HEIGHT = 36
 private const val SEGMENT_INSET = 2
 
 private val minimalIcons = listOf(
-    "default" to "Default",
-    "midnight" to "Midnight",
-    "daylight" to "Daylight",
-    "plum" to "Plum",
-    "ocean" to "Ocean",
-    "mono" to "Mono",
-    "noir" to "Noir",
+    "default" to "デフォルト",
+    "midnight" to "ミッドナイト",
+    "daylight" to "デイライト",
+    "plum" to "プラム",
+    "ocean" to "オーシャン",
+    "mono" to "モノ",
+    "noir" to "ノワール",
 )
 
 private val allIcons = minimalIcons + minimalIcons.map { (id, name) -> "$id$PAINT_SUFFIX" to name }

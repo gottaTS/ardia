@@ -99,14 +99,14 @@ fun SyncCodeScanner(sync: AndroidSync, onDone: () -> Unit) {
                     ) {
                         com.ardia.android.ui.Symbol(ArdiaSymbols.xmark, tint = Color.White)
                     }
-                    Text("Scan the code on your Mac", style = MaterialType.titleMedium, color = Color.White)
+                    Text("Mac 上のコードをスキャン", style = MaterialType.titleMedium, color = Color.White)
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     when (access) {
-                        CameraAccess.Denied -> Blocked("Ardia needs the camera to scan the code. You can turn it on in Settings, or type the 24 words instead.") {
-                            Button(onClick = { context.startActivity(CameraAccessCheck.appSettings(context)) }) { Text("Open Settings") }
+                        CameraAccess.Denied -> Blocked("コードをスキャンするにはカメラへのアクセスが必要です。設定から有効にするか、24 単語を直接入力してください。") {
+                            Button(onClick = { context.startActivity(CameraAccessCheck.appSettings(context)) }) { Text("設定を開く") }
                         }
-                        CameraAccess.Unsupported -> Blocked("This phone’s camera isn’t available. Type the 24 words instead.")
+                        CameraAccess.Unsupported -> Blocked("この端末ではカメラを利用できません。24 単語を直接入力してください。")
                         else -> Unit
                     }
                 }
